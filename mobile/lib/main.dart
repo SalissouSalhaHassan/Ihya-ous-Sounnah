@@ -5,6 +5,8 @@ import 'core/app_translations.dart';
 import 'core/offline_sync_engine.dart';
 import 'core/sync_client.dart';
 import 'features/auth/login_screen.dart';
+import 'features/bilan/bilan_2026_screen.dart';
+import 'features/commissions/commissions_screen.dart';
 import 'features/fatwa/fatwa_tab.dart';
 import 'features/funerals/funeral_sheet.dart';
 import 'features/mosques/mosques_tab.dart';
@@ -450,6 +452,38 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.school,
                 color: const Color(0xFFFBBF24),
                 onTap: () => setState(() => _currentIndex = 5),
+              ),
+              ManaraNavCard(
+                title: _t('bilanTitle'),
+                subtitle: _t('subBilan'),
+                icon: Icons.assignment_rounded,
+                color: const Color(0xFF10B981),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => Bilan2026Screen(
+                        locale: _locale,
+                        session: widget.session,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              ManaraNavCard(
+                title: _t('commissionsTitle'),
+                subtitle: _t('subCommissions'),
+                icon: Icons.groups_rounded,
+                color: const Color(0xFF38BDF8),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => Commissions2026Screen(
+                        locale: _locale,
+                        session: widget.session,
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),
