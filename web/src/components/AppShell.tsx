@@ -250,7 +250,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {t.appName}
                 </span>
                 <span className="inline-block px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                  ERP 2026
+                  ERP Awqaf
                 </span>
               </div>
             )}

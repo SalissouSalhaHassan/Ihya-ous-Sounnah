@@ -171,12 +171,12 @@ const BILAN_DICT: Record<
   }
 > = {
   ar: {
-    title: "استمارة جمع بيانات الحصيلة السنوية والممتلكات 2026",
+    title: "استمارة جمع بيانات الحصيلة السنوية والممتلكات",
     subtitle: "جمعية إحياء السنة (Ihya'ous Sounnah) — التنسيقية الجهوية بمرادي، النيجر",
-    badge: "الحصيلة والممتلكات 2026",
+    badge: "الحصيلة والممتلكات",
     sectionLabel: "الفرع / الشعبة / القرية:",
     sectionPlaceholder: "مثال: قرية كاولاد / شعبة مرادي...",
-    deadlineNote: "آخر أجل للإرسال إلى أمانة التنسيقية الجهوية: 15 يناير 2027",
+    deadlineNote: "آخر أجل للإرسال إلى أمانة التنسيقية الجهوية: 15 يناير من كل عام",
     saveBtn: "حفظ المسودة",
     savedToast: "تم حفظ بيانات الاستمارة محلياً بنجاح",
     printBtn: "طباعة",
@@ -195,9 +195,9 @@ const BILAN_DICT: Record<
     },
     oulamaMismatch: "تنبيه: مجموع الدعاة لا يطابق عدد أعضاء مجلس العلماء المسجل في القسم I.3",
     oulamaMatch: "متطابق مع عدد أعضاء مجلس العلماء",
-    recettesLabel: "إجمالي المداخيل (2026)",
-    depensesLabel: "إجمالي المصاريف (2026)",
-    soldeLabel: "الرصيد الصافي (2026)",
+    recettesLabel: "إجمالي المداخيل",
+    depensesLabel: "إجمالي المصاريف",
+    soldeLabel: "الرصيد الصافي",
     modeAdd: "قائمة الإضافة والإدخال",
     modeDisplay: "قائمة العرض والتحليل الذكي",
     submitToListBtn: "اعتماد وإضافة للعرض",
@@ -205,8 +205,8 @@ const BILAN_DICT: Record<
     submittedToast: "تمت إضافة/تحديث استمارة القرية في قائمة العرض التجميعي بنجاح",
     searchFichesPlaceholder: "ابحث باسم القرية أو الشعبة...",
     totalFichesLabel: "إجمالي الاستمارات (القرى)",
-    totalStudentsLabel: "إجمالي طلاب مكرنتا (2026)",
-    totalMosquesLabel: "إجمالي مساجد الجمعة (2026)",
+    totalStudentsLabel: "إجمالي طلاب مكرنتا",
+    totalMosquesLabel: "إجمالي مساجد الجمعة",
     consolidatedTitle: "سجل القرى والشعب المجمّع (تحديث تلقائي ذكي)",
     noFichesYet: "لا توجد استمارات مضافة بعد. ابدأ من «قائمة الإضافة» لإدخال بيانات القرى.",
     editFiche: "تعديل",
@@ -223,12 +223,12 @@ const BILAN_DICT: Record<
     villagesBarLabel: "التنقل السريع بين القرى:",
   },
   fr: {
-    title: "Fiches de Collecte — Bilan des Activités & Patrimoine 2026",
+    title: "Fiches de Collecte — Bilan des Activités & Patrimoine",
     subtitle: "Association Ihya'ous Sounnah — Coordination Régionale de Maradi (Niger)",
-    badge: "Bilan & Patrimoine 2026",
+    badge: "Bilan & Patrimoine",
     sectionLabel: "Section / Sous-section / Village :",
     sectionPlaceholder: "Ex : Village Kaolack / Maradi Centre...",
-    deadlineNote: "Date limite d'envoi au secrétariat de la CSR : 15 janvier 2027",
+    deadlineNote: "Date limite d'envoi au secrétariat de la CSR : 15 janvier (annuel)",
     saveBtn: "Brouillon",
     savedToast: "Questionnaire enregistré localement avec succès",
     printBtn: "Imprimer",
@@ -247,9 +247,9 @@ const BILAN_DICT: Record<
     },
     oulamaMismatch: "Attention : le total des prédicateurs doit correspondre au Conseil des Oulémas (I.3)",
     oulamaMatch: "Conforme au Conseil des Oulémas",
-    recettesLabel: "Total Recettes (2026)",
-    depensesLabel: "Total Dépenses (2026)",
-    soldeLabel: "Solde Net (2026)",
+    recettesLabel: "Total Recettes",
+    depensesLabel: "Total Dépenses",
+    soldeLabel: "Solde Net",
     modeAdd: "Saisie & Ajout (Formulaire)",
     modeDisplay: "Vue Consolidée & Analyse IA",
     submitToListBtn: "Valider & Ajouter à la liste",
@@ -257,8 +257,8 @@ const BILAN_DICT: Record<
     submittedToast: "Fiche ajoutée/mise à jour dans la vue consolidée avec succès",
     searchFichesPlaceholder: "Rechercher par village ou section...",
     totalFichesLabel: "Total Fiches / Villages",
-    totalStudentsLabel: "Total Élèves Makaranta (2026)",
-    totalMosquesLabel: "Total Mosquées Vendredi (2026)",
+    totalStudentsLabel: "Total Élèves Makaranta",
+    totalMosquesLabel: "Total Mosquées Vendredi",
     consolidatedTitle: "Registre Consolidé des Villages & Sections",
     noFichesYet: "Aucune fiche enregistrée. Utilisez « Saisie & Ajout » pour ajouter plusieurs villages.",
     editFiche: "Modifier",
@@ -275,12 +275,12 @@ const BILAN_DICT: Record<
     villagesBarLabel: "Villages enregistrés :",
   },
   ha: {
-    title: "Takardar Tattara Bayanan Ayyuka da Kadarori na 2026",
+    title: "Takardar Tattara Bayanan Ayyuka da Kadarori",
     subtitle: "Kungiyar Ihya'ous Sounnah — Shiyyar Maradi (Nijar)",
-    badge: "Rahoton 2026",
+    badge: "Rahoton Shekara",
     sectionLabel: "Sashe / Reshe / Kauye:",
     sectionPlaceholder: "Misali: Kauyen Maradi...",
-    deadlineNote: "Ranar karshe ta aikawa zuwa sakatariyar CSR: 15 Janairu 2027",
+    deadlineNote: "Ranar karshe ta aikawa zuwa sakatariyar CSR: 15 Janairu (kowace shekara)",
     saveBtn: "Ajiye",
     savedToast: "An ajiye bayanan takardar cikin nasara",
     printBtn: "Buga",
@@ -299,9 +299,9 @@ const BILAN_DICT: Record<
     },
     oulamaMismatch: "Gargadi: jimillar masu wa'azi ba ta yi daidai da Majalisar Malamai (I.3) ba",
     oulamaMatch: "Ya yi daidai da Majalisar Malamai",
-    recettesLabel: "Jimillar Kudin Shiga (2026)",
-    depensesLabel: "Jimillar Kashe Kudi (2026)",
-    soldeLabel: "Ribar da ta rage (2026)",
+    recettesLabel: "Jimillar Kudin Shiga",
+    depensesLabel: "Jimillar Kashe Kudi",
+    soldeLabel: "Ribar da ta rage",
     modeAdd: "Shigar da Bayanai (Kara)",
     modeDisplay: "Jerin Bayanai da Nazari",
     submitToListBtn: "Tabbatar da Kara a Jeri",
@@ -309,8 +309,8 @@ const BILAN_DICT: Record<
     submittedToast: "An kara takardar kauye a cikin jeri cikin nasara",
     searchFichesPlaceholder: "Nemo da sunan kauye ko sashe...",
     totalFichesLabel: "Jimillar Takardun Kauyuka",
-    totalStudentsLabel: "Jimillar Daliban Makaranta (2026)",
-    totalMosquesLabel: "Jimillar Masallatan Juma'a (2026)",
+    totalStudentsLabel: "Jimillar Daliban Makaranta",
+    totalMosquesLabel: "Jimillar Masallatan Juma'a",
     consolidatedTitle: "Rijistar Kauyuka da Sassan da aka Tattara",
     noFichesYet: "Babu takarda tukuna. Yi amfani da bangaren kara bayanai don shigar da kauyuka da yawa.",
     editFiche: "Gyara",
@@ -360,8 +360,8 @@ function YearComparisonTable({
               <th className="py-2.5 px-3 text-start w-10">#</th>
               <th className="py-2.5 px-3 text-start">البيان / Désignation</th>
               {showEtat && <th className="py-2.5 px-3 text-start w-32">الحالة / État</th>}
-              <th className="py-2.5 px-3 text-center w-28">2025</th>
-              <th className="py-2.5 px-3 text-center w-28">2026</th>
+              <th className="py-2.5 px-3 text-center w-28">N-1</th>
+              <th className="py-2.5 px-3 text-center w-28">N</th>
               <th className="py-2.5 px-3 text-center w-28">{diffLabel}</th>
             </tr>
           </thead>
@@ -1365,10 +1365,10 @@ export default function Bilan2026Page() {
                       <thead>
                         <tr className="bg-slate-950/70 text-slate-400 border-b border-slate-800">
                           <th className="py-3 px-4 text-start">{dict.sectionLabel}</th>
-                          <th className="py-3 px-3 text-center">Mosquées 2026</th>
-                          <th className="py-3 px-3 text-center">Makaranta 2026</th>
-                          <th className="py-3 px-3 text-center">Recettes 2026</th>
-                          <th className="py-3 px-3 text-center">Dépenses 2026</th>
+                          <th className="py-3 px-3 text-center">Mosquées</th>
+                          <th className="py-3 px-3 text-center">Makaranta</th>
+                          <th className="py-3 px-3 text-center">Recettes</th>
+                          <th className="py-3 px-3 text-center">Dépenses</th>
                           <th className="py-3 px-4 text-end">Actions</th>
                         </tr>
                       </thead>
@@ -1777,7 +1777,7 @@ export default function Bilan2026Page() {
                 <div className="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
                   <div className="px-5 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
                     <span className="font-bold text-sm text-emerald-400">
-                      VIII. Situation des mosquées (2025 vs 2026)
+                      VIII. Situation des mosquées (N-1 vs N)
                     </span>
                     <button
                       type="button"
@@ -1802,16 +1802,16 @@ export default function Bilan2026Page() {
                       <thead>
                         <tr className="bg-slate-950/70 text-slate-400 border-b border-slate-800">
                           <th className="py-2 px-2 text-start">Localité</th>
-                          <th className="py-2 px-1 text-center">2025 Dur</th>
-                          <th className="py-2 px-1 text-center">2025 Semi</th>
-                          <th className="py-2 px-1 text-center">2025 Banco</th>
-                          <th className="py-2 px-1 text-center">2025 Tôle</th>
-                          <th className="py-2 px-1 text-center">2025 Tiges</th>
-                          <th className="py-2 px-1 text-center text-emerald-400">2026 Dur</th>
-                          <th className="py-2 px-1 text-center text-emerald-400">2026 Semi</th>
-                          <th className="py-2 px-1 text-center text-emerald-400">2026 Banco</th>
-                          <th className="py-2 px-1 text-center text-emerald-400">2026 Tôle</th>
-                          <th className="py-2 px-1 text-center text-emerald-400">2026 Tiges</th>
+                          <th className="py-2 px-1 text-center">N-1 Dur</th>
+                          <th className="py-2 px-1 text-center">N-1 Semi</th>
+                          <th className="py-2 px-1 text-center">N-1 Banco</th>
+                          <th className="py-2 px-1 text-center">N-1 Tôle</th>
+                          <th className="py-2 px-1 text-center">N-1 Tiges</th>
+                          <th className="py-2 px-1 text-center text-emerald-400">N Dur</th>
+                          <th className="py-2 px-1 text-center text-emerald-400">N Semi</th>
+                          <th className="py-2 px-1 text-center text-emerald-400">N Banco</th>
+                          <th className="py-2 px-1 text-center text-emerald-400">N Tôle</th>
+                          <th className="py-2 px-1 text-center text-emerald-400">N Tiges</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/70">
@@ -1934,10 +1934,10 @@ export default function Bilan2026Page() {
                         <th className="py-2 px-2 text-center">Agrément</th>
                         <th className="py-2 px-2 text-center">Enseignants</th>
                         <th className="py-2 px-2 text-center">Classes</th>
-                        <th className="py-2 px-2 text-center">Garçons 2026</th>
-                        <th className="py-2 px-2 text-center">Filles 2026</th>
+                        <th className="py-2 px-2 text-center">Garçons</th>
+                        <th className="py-2 px-2 text-center">Filles</th>
                         <th className="py-2 px-2 text-center text-emerald-400">Ensemble</th>
-                        <th className="py-2 px-2 text-center">Sabka 2026 (G+F)</th>
+                        <th className="py-2 px-2 text-center">Sabka (G+F)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/70">
@@ -2174,7 +2174,7 @@ export default function Bilan2026Page() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
                     <label className="block text-xs font-bold text-teal-400 mb-1.5">
-                      IX. Points forts de la gestion 2026
+                      IX. Points forts de la gestion (Année)
                     </label>
                     <textarea
                       rows={4}

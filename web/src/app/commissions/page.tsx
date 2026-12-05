@@ -51,20 +51,20 @@ interface VillageDirectory {
 
 function createEmptyVillageCommissions(villageName: string): Commission[] {
   return [
-    { id: "restauration", title: `COMMISSION RESTAURATION 2026 — ${villageName}`, shortTitle: "Restauration", badgeColor: "text-amber-400 bg-amber-500/10 border-amber-500/30", members: [] },
-    { id: "waqf", title: `COMMISSION INFRASTRUCTURES & WAQF 2026 — ${villageName}`, shortTitle: "Infrastructures & Waqf", badgeColor: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30", members: [] },
-    { id: "communication", title: `COMMISSION COMMUNICATION 2026 — ${villageName}`, shortTitle: "Communication", badgeColor: "text-cyan-400 bg-cyan-500/10 border-cyan-500/30", members: [] },
-    { id: "ressources", title: `COMMISSION MOBILISATION DES RESSOURCES 2026 — ${villageName}`, shortTitle: "Ressources", badgeColor: "text-teal-400 bg-teal-500/10 border-teal-500/30", members: [] },
-    { id: "hebergement", title: `COMMISSION HEBERGEMENT 2026 — ${villageName}`, shortTitle: "Hébergement", badgeColor: "text-purple-400 bg-purple-500/10 border-purple-500/30", members: [] },
-    { id: "oulemas", title: `CONSEIL DES OULEMAS 2026 — ${villageName}`, shortTitle: "Conseil Oulémas", badgeColor: "text-yellow-400 bg-yellow-500/10 border-yellow-500/30", members: [] },
-    { id: "agaji", title: `REGIE DES AGAJIS (RRA) 2026 — ${villageName}`, shortTitle: "AGAJI (RRA)", badgeColor: "text-rose-400 bg-rose-500/10 border-rose-500/30", members: [] },
+    { id: "restauration", title: `COMMISSION RESTAURATION — ${villageName}`, shortTitle: "Restauration", badgeColor: "text-amber-400 bg-amber-500/10 border-amber-500/30", members: [] },
+    { id: "waqf", title: `COMMISSION INFRASTRUCTURES & WAQF — ${villageName}`, shortTitle: "Infrastructures & Waqf", badgeColor: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30", members: [] },
+    { id: "communication", title: `COMMISSION COMMUNICATION — ${villageName}`, shortTitle: "Communication", badgeColor: "text-cyan-400 bg-cyan-500/10 border-cyan-500/30", members: [] },
+    { id: "ressources", title: `COMMISSION MOBILISATION DES RESSOURCES — ${villageName}`, shortTitle: "Ressources", badgeColor: "text-teal-400 bg-teal-500/10 border-teal-500/30", members: [] },
+    { id: "hebergement", title: `COMMISSION HEBERGEMENT — ${villageName}`, shortTitle: "Hébergement", badgeColor: "text-purple-400 bg-purple-500/10 border-purple-500/30", members: [] },
+    { id: "oulemas", title: `CONSEIL DES OULEMAS — ${villageName}`, shortTitle: "Conseil Oulémas", badgeColor: "text-yellow-400 bg-yellow-500/10 border-yellow-500/30", members: [] },
+    { id: "agaji", title: `REGIE DES AGAJIS (RRA) — ${villageName}`, shortTitle: "AGAJI (RRA)", badgeColor: "text-rose-400 bg-rose-500/10 border-rose-500/30", members: [] },
   ];
 }
 
 const INITIAL_COMMISSIONS: Commission[] = [
   {
     id: "restauration",
-    title: "COMMISSION RESTAURATION 2026",
+    title: "COMMISSION RESTAURATION",
     shortTitle: "Restauration",
     badgeColor: "text-amber-400 bg-amber-500/10 border-amber-500/30",
     members: [
@@ -96,7 +96,7 @@ const INITIAL_COMMISSIONS: Commission[] = [
   },
   {
     id: "waqf",
-    title: "COMMISSION EQUIPEMENT, INFRASTRUCTURES ET PROMOTION DE WAQF 2026",
+    title: "COMMISSION EQUIPEMENT, INFRASTRUCTURES ET PROMOTION DE WAQF",
     shortTitle: "Infrastructures & Waqf",
     badgeColor: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
     members: [
@@ -116,7 +116,7 @@ const INITIAL_COMMISSIONS: Commission[] = [
   },
   {
     id: "communication",
-    title: "COMMISSION COMMUNICATION 2026",
+    title: "COMMISSION COMMUNICATION",
     shortTitle: "Communication",
     badgeColor: "text-cyan-400 bg-cyan-500/10 border-cyan-500/30",
     members: [
@@ -135,7 +135,7 @@ const INITIAL_COMMISSIONS: Commission[] = [
   },
   {
     id: "ressources",
-    title: "COMMISSION MOBILISATION DES RESSOURCES 2026",
+    title: "COMMISSION MOBILISATION DES RESSOURCES",
     shortTitle: "Ressources",
     badgeColor: "text-teal-400 bg-teal-500/10 border-teal-500/30",
     members: [
@@ -151,7 +151,7 @@ const INITIAL_COMMISSIONS: Commission[] = [
   },
   {
     id: "hebergement",
-    title: "COMMISSION HEBERGEMENT 2026",
+    title: "COMMISSION HEBERGEMENT",
     shortTitle: "Hébergement",
     badgeColor: "text-purple-400 bg-purple-500/10 border-purple-500/30",
     members: [
@@ -183,7 +183,7 @@ const INITIAL_COMMISSIONS: Commission[] = [
   },
   {
     id: "oulemas",
-    title: "CONSEIL REGIONAL DES OULEMAS 2026",
+    title: "CONSEIL REGIONAL DES OULEMAS",
     shortTitle: "Conseil Oulémas",
     badgeColor: "text-yellow-400 bg-yellow-500/10 border-yellow-500/30",
     members: [
@@ -212,7 +212,7 @@ const INITIAL_COMMISSIONS: Commission[] = [
   },
   {
     id: "agaji",
-    title: "REGIE REGIONALE DES AGAJIS (RRA) 2026",
+    title: "REGIE REGIONALE DES AGAJIS (RRA)",
     shortTitle: "AGAJI (RRA)",
     badgeColor: "text-rose-400 bg-rose-500/10 border-rose-500/30",
     members: [
@@ -284,7 +284,7 @@ const COMMISSIONS_DICT: Record<
   }
 > = {
   ar: {
-    title: "دليل اللجان الجهوية والهيئات الرسمية 2026",
+    title: "دليل اللجان الجهوية والهيئات الرسمية",
     subtitle: "جمعية إحياء السنة — التنسيقية الجهوية بمرادي (النيجر) — قرار رقم 0307/MI/D/DAPJ/DLP/2002",
     badge: "7 لجان • إدارة متعددة القرى",
     presidentCR: "رئيس التنسيقية الجهوية (C/R): الحاج رابيعو موسى تيلا",
@@ -319,7 +319,7 @@ const COMMISSIONS_DICT: Record<
     notesLabel: "ملاحظات",
   },
   fr: {
-    title: "Annuaire des Commissions Régionales & Gouvernance 2026",
+    title: "Annuaire des Commissions Régionales & Gouvernance",
     subtitle: "Ihya'ous Sounnah — Coordination Régionale de Maradi (Niger) — Arrêté N°0307/MI/D/DAPJ/DLP/2002",
     badge: "7 Commissions • Multi-Villages",
     presidentCR: "Le Président de la C/R : Elh Rabiou Moussa Tela",
@@ -354,7 +354,7 @@ const COMMISSIONS_DICT: Record<
     notesLabel: "Notes",
   },
   ha: {
-    title: "Rijistar Kwamitocin Shiyyar Maradi 2026",
+    title: "Rijistar Kwamitocin Shiyyar Maradi",
     subtitle: "Ihya'ous Sounnah — Shiyyar Maradi (Nijar) — Lambar Rajista 0307/MI/D/DAPJ/DLP/2002",
     badge: "Kwamitoci 7 • Kauyuka da Yawa",
     presidentCR: "Shugaban C/R : Elh Rabiou Moussa Tela",
