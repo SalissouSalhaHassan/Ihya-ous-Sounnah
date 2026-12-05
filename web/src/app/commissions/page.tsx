@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Users,
   Search,
   Phone,
   ShieldCheck,
   Plus,
-  Printer,
   Download,
   Award,
   X,
@@ -15,6 +14,7 @@ import {
   Sparkles,
   Trash2,
   Edit3,
+  RefreshCw,
 } from "lucide-react";
 import { useLocale } from "@/lib/locale-context";
 import { Locale } from "@/lib/i18n";
@@ -391,6 +391,44 @@ const COMMISSIONS_DICT: Record<
 };
 
 const STORAGE_KEY = "ihyaous_commissions_villages_2026_v2";
+const CLOUD_MIGRATED_KEY = "ihyaous_commissions_cloud_migrated_v1";
+
+interface ApiCommissionDirectory {
+  id: string;
+  villageKey: string;
+  villageName: string;
+  commissions: Record<string, CommissionMember[]>;
+}
+
+function fromApiDirectory(raw: ApiCommissionDirectory): VillageDirectory {
+  const isMaradi = raw.villageKey === "maradi-cr";
+  const template = isMaradi
+    ? INITIAL_COMMISSIONS.map((c) => ({ ...c, members: [] as CommissionMember[] }))
+    : createEmptyVillageCommissions(raw.villageName);
+
+  const commissions = template.map((c) => {
+    const serverMembers = raw.commissions?.[c.id];
+    const normalized: CommissionMember[] = Array.isArray(serverMembers)
+      ? serverMembers.map((m, idx) => ({
+          num: String(idx + 1).padStart(2, "0"),
+          fonction: m.fonction || "Membre",
+          name: m.name || "",
+          contact: m.contact || "",
+          address: m.address || undefined,
+          email: m.email || undefined,
+          nationalId: m.nationalId || undefined,
+          notes: m.notes || undefined,
+        }))
+      : [];
+    return { ...c, members: normalized };
+  });
+
+  return {
+    id: raw.villageKey || raw.id,
+    villageName: raw.villageName,
+    commissions,
+  };
+}
 
 const INITIAL_DIRECTORIES: VillageDirectory[] = [
   {
@@ -427,34 +465,132 @@ export default function Commissions2026Page() {
   const [printOrientation, setPrintOrientation] = useState<
     "portrait" | "landscape"
   >("portrait");
+  const [syncing, setSyncing] = useState(false);
 
   const handlePrintWithOrientation = (mode: "portrait" | "landscape") => {
     setPrintOrientation(mode);
     setTimeout(() => window.print(), 50);
   };
 
-  useEffect(() => {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      queueMicrotask(() => {
-        try {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setDirectories(parsed);
-          }
-        } catch {
-          // ignore
-        }
+  const persistVillageToCloud = useCallback(async (dir: VillageDirectory) => {
+    setSyncing(true);
+    try {
+      await fetch("/api/commissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          villageKey: dir.id,
+          villageName: dir.villageName,
+          commissions: dir.commissions,
+        }),
       });
+    } catch {
+      // Keep localStorage copy if offline
+    } finally {
+      setSyncing(false);
+    }
+  }, []);
+
+  const loadCommissionsFromServer = useCallback(async () => {
+    setSyncing(true);
+    let localDirs: VillageDirectory[] = [];
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          localDirs = parsed;
+        }
+      }
+    } catch {
+      // ignore
     }
 
+    try {
+      const res = await fetch("/api/commissions", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setAuthInfo({
+          authenticated: true,
+          role: data.role,
+          village: data.village || null,
+        });
+
+        const serverDirs: VillageDirectory[] = Array.isArray(data.directories)
+          ? (data.directories as ApiCommissionDirectory[]).map(fromApiDirectory)
+          : [];
+
+        if (serverDirs.length > 0) {
+          // One-time migration of any custom local villages (e.g. created before cloud sync)
+          let merged = [...serverDirs];
+          const alreadyMigrated = localStorage.getItem(CLOUD_MIGRATED_KEY) === "1";
+          if (!alreadyMigrated && localDirs.length > 0) {
+            const existingNames = new Set(
+              merged.map((d) => d.villageName.toLowerCase().trim())
+            );
+            for (const ld of localDirs) {
+              const key = ld.villageName.toLowerCase().trim();
+              if (ld.id !== "maradi-cr" && key && !existingNames.has(key)) {
+                merged.push(ld);
+                existingNames.add(key);
+                await fetch("/api/commissions", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    villageKey: ld.id,
+                    villageName: ld.villageName,
+                    commissions: ld.commissions,
+                  }),
+                }).catch(() => {});
+              }
+            }
+            localStorage.setItem(CLOUD_MIGRATED_KEY, "1");
+          }
+
+          setDirectories(merged);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+          setSyncing(false);
+          return;
+        }
+
+        // First-time cloud seeding from local directories or official Maradi roster
+        const seedSource = localDirs.length > 0 ? localDirs : INITIAL_DIRECTORIES;
+        for (const dir of seedSource) {
+          await fetch("/api/commissions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              villageKey: dir.id,
+              villageName: dir.villageName,
+              commissions: dir.commissions,
+            }),
+          }).catch(() => {});
+        }
+        localStorage.setItem(CLOUD_MIGRATED_KEY, "1");
+        setDirectories(seedSource);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(seedSource));
+        setSyncing(false);
+        return;
+      }
+    } catch {
+      // Fallback to localStorage below
+    }
+
+    if (localDirs.length > 0) {
+      setDirectories(localDirs);
+    }
     fetch("/api/auth/me")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) setAuthInfo(data);
       })
       .catch(() => {});
+    setSyncing(false);
   }, []);
+
+  useEffect(() => {
+    void loadCommissionsFromServer();
+  }, [loadCommissionsFromServer]);
 
   const isAdmin = authInfo.authenticated && authInfo.role === "ADMIN";
   const assignedVillage =
@@ -577,6 +713,10 @@ export default function Commissions2026Page() {
 
     setDirectories(updatedDirs);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedDirs));
+    const savedDir = updatedDirs.find((d) => d.id === activeDirectory.id);
+    if (savedDir) {
+      void persistVillageToCloud(savedDir);
+    }
     setEditingMemberIndex(null);
     setIsModalOpen(false);
   };
@@ -604,6 +744,10 @@ export default function Commissions2026Page() {
 
     setDirectories(updatedDirs);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedDirs));
+    const savedDir = updatedDirs.find((d) => d.id === activeDirectory.id);
+    if (savedDir) {
+      void persistVillageToCloud(savedDir);
+    }
   };
 
   const handleBatchAddVillages = (e: React.FormEvent) => {
@@ -623,6 +767,9 @@ export default function Commissions2026Page() {
     const updated = [...directories, ...newDirs];
     setDirectories(updated);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    for (const dir of newDirs) {
+      void persistVillageToCloud(dir);
+    }
     setSelectedVillageId(newDirs[0].id);
     setBatchVillagesText("");
     setIsBatchVillagesOpen(false);
@@ -630,9 +777,16 @@ export default function Commissions2026Page() {
 
   const handleDeleteVillage = (id: string) => {
     if (id === "maradi-cr") return;
+    const target = directories.find((d) => d.id === id);
     const updated = directories.filter((d) => d.id !== id);
     setDirectories(updated);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    if (target) {
+      void fetch(
+        `/api/commissions?villageKey=${encodeURIComponent(target.id)}&villageName=${encodeURIComponent(target.villageName)}`,
+        { method: "DELETE" }
+      ).catch(() => {});
+    }
     if (selectedVillageId === id) {
       setSelectedVillageId("maradi-cr");
     }
@@ -683,6 +837,15 @@ export default function Commissions2026Page() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <button
+              type="button"
+              onClick={() => void loadCommissionsFromServer()}
+              disabled={syncing}
+              title="Refresh"
+              className="px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold text-xs rounded-xl border border-slate-700 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
+            </button>
             {isAdmin && (
               <button
                 type="button"

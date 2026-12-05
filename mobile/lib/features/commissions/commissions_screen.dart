@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:http/http.dart' as http;
-import '../../core/app_config.dart';
 import '../../core/app_translations.dart';
+import '../../core/auth_http.dart';
 import '../../core/offline_sync_engine.dart';
 import '../shared/manara_widgets.dart';
 
@@ -24,6 +23,7 @@ class Commissions2026Screen extends StatefulWidget {
 class _Commissions2026ScreenState extends State<Commissions2026Screen> {
   static const String _cacheKey = 'commissions_villages_full_v3';
   static const String _legacyCacheKey = 'commissions_villages_2026';
+  static const String _cloudMigratedKey = 'commissions_cloud_migrated_v1';
   static const String _defaultVillage = 'Coordination Régionale de Maradi (Siège)';
 
   static const List<Map<String, dynamic>> _commissions = [
@@ -79,6 +79,7 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
   ];
 
   bool _loading = true;
+  bool _syncing = false;
   bool _isAdmin = false;
   String? _userVillage;
   String _selectedVillage = _defaultVillage;
@@ -86,6 +87,7 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
   String _searchQuery = '';
 
   Map<String, Map<String, List<Map<String, dynamic>>>> _villagesData = {};
+  final Map<String, String> _villageKeys = {};
 
   String _t(String key) => AppTranslations.get(key, widget.locale);
 
@@ -252,12 +254,98 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
     };
   }
 
+  void _snack(String msg, Color color) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Map<String, dynamic> _normalizeFromServerMember(Map raw, String commId, int idx) {
+    return {
+      'id': (raw['id'] ?? '${commId}_${idx + 1}').toString(),
+      'name': (raw['name'] ?? '').toString(),
+      'role': (raw['fonction'] ?? raw['role'] ?? 'Membre').toString(),
+      'phone': (raw['contact'] ?? raw['phone'] ?? '').toString(),
+      'address': (raw['address'] ?? '').toString(),
+      'email': (raw['email'] ?? '').toString(),
+      'nationalId': (raw['nationalId'] ?? '').toString(),
+      'notes': (raw['notes'] ?? '').toString(),
+    };
+  }
+
+  Map<String, dynamic> _toServerPayload(String villageName, Map<String, List<Map<String, dynamic>>> commMap) {
+    final normalizedComms = <String, List<Map<String, dynamic>>>{};
+    commMap.forEach((cid, list) {
+      normalizedComms[cid] = list.asMap().entries.map((entry) {
+        final idx = entry.key;
+        final m = entry.value;
+        return {
+          'id': (m['id'] ?? '${cid}_${idx + 1}').toString(),
+          'num': (idx + 1).toString().padLeft(2, '0'),
+          'fonction': (m['role'] ?? m['fonction'] ?? 'Membre').toString(),
+          'name': (m['name'] ?? '').toString(),
+          'contact': (m['phone'] ?? m['contact'] ?? '').toString(),
+          'address': (m['address'] ?? '').toString(),
+          'email': (m['email'] ?? '').toString(),
+          'nationalId': (m['nationalId'] ?? '').toString(),
+          'notes': (m['notes'] ?? '').toString(),
+        };
+      }).toList();
+    });
+
+    final villageKey = _villageKeys[villageName] ??
+        (villageName == _defaultVillage ? 'maradi-cr' : '');
+    return {
+      if (villageKey.isNotEmpty) 'villageKey': villageKey,
+      'villageName': villageName,
+      'commissions': normalizedComms,
+    };
+  }
+
+  Future<bool> _syncVillageToServer(String villageName, {bool silent = false}) async {
+    final commMap = _villagesData[villageName];
+    if (commMap == null) return false;
+    if (mounted) setState(() => _syncing = true);
+    bool synced = false;
+    try {
+      final res = await ManaraAuthHttp.post(
+        '/api/commissions',
+        _toServerPayload(villageName, commMap),
+      );
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        synced = true;
+        final decoded = jsonDecode(res.body);
+        if (decoded is Map && decoded['directory'] is Map) {
+          final vKey = (decoded['directory']['villageKey'] ?? '').toString();
+          if (vKey.isNotEmpty) _villageKeys[villageName] = vKey;
+        }
+      }
+    } catch (_) {
+      synced = false;
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+
+    if (!silent) {
+      _snack(
+        synced ? _t('savedOnline') : _t('savedOfflinePending'),
+        synced ? ManaraColors.emerald : const Color(0xFFD97706),
+      );
+    }
+    return synced;
+  }
+
   Future<void> _initData() async {
     setState(() => _loading = true);
     final box = Hive.box(OfflineSyncEngine.cacheBoxName);
     final raw = box.get(_cacheKey);
 
-    Map<String, Map<String, List<Map<String, dynamic>>>> loaded = {};
+    Map<String, Map<String, List<Map<String, dynamic>>>> localLoaded = {};
     if (raw is Map) {
       raw.forEach((vKey, vVal) {
         final commMap = _emptyVillageMap();
@@ -265,20 +353,18 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
           vVal.forEach((cKey, cList) {
             if (cList is List) {
               commMap[cKey.toString()] = cList
-                  .map((m) => Map<String, dynamic>.from(m as Map))
+                  .whereType<Map>()
+                  .map((m) => Map<String, dynamic>.from(m))
                   .toList();
             }
           });
         }
-        loaded[vKey.toString()] = commMap;
+        localLoaded[vKey.toString()] = commMap;
       });
     }
 
-    if (loaded.isEmpty) {
-      // Seed complete 125-member official Maradi roster
-      loaded[_defaultVillage] = _officialMaradiRoster();
-
-      // Migrate any custom villages from legacy cache key if present
+    if (localLoaded.isEmpty) {
+      localLoaded[_defaultVillage] = _officialMaradiRoster();
       final legacy = box.get(_legacyCacheKey);
       if (legacy is Map) {
         legacy.forEach((vKey, vVal) {
@@ -288,19 +374,112 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
             vVal.forEach((cKey, cList) {
               if (cList is List) {
                 commMap[cKey.toString()] = cList
-                    .map((m) => Map<String, dynamic>.from(m as Map))
+                    .whereType<Map>()
+                    .map((m) => Map<String, dynamic>.from(m))
                     .toList();
               }
             });
-            loaded[vName] = commMap;
+            localLoaded[vName] = commMap;
           }
         });
       }
-      await box.put(_cacheKey, loaded);
-    } else {
-      // Ensure default village never has empty official commissions if unpopulated
+    }
+
+    Map<String, Map<String, List<Map<String, dynamic>>>> finalData = localLoaded;
+
+    // Fetch live shared directories from /api/commissions (with automatic JWT refresh)
+    try {
+      final res = await ManaraAuthHttp.get('/api/commissions');
+      if (res.statusCode == 200) {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        _isAdmin = body['isAdmin'] == true;
+        _userVillage = body['village']?.toString();
+
+        final rawDirs = (body['directories'] as List?) ?? [];
+        if (rawDirs.isNotEmpty) {
+          final serverMap = <String, Map<String, List<Map<String, dynamic>>>>{};
+          for (final item in rawDirs) {
+            if (item is! Map) continue;
+            final vName = (item['villageName'] ?? '').toString().trim();
+            final vKey = (item['villageKey'] ?? '').toString().trim();
+            if (vName.isEmpty) continue;
+            if (vKey.isNotEmpty) _villageKeys[vName] = vKey;
+
+            final commMap = _emptyVillageMap();
+            final comms = item['commissions'];
+            if (comms is Map) {
+              comms.forEach((cid, list) {
+                if (list is List) {
+                  commMap[cid.toString()] = list
+                      .whereType<Map>()
+                      .toList()
+                      .asMap()
+                      .entries
+                      .map((e) => _normalizeFromServerMember(e.value, cid.toString(), e.key))
+                      .toList();
+                }
+              });
+            }
+            serverMap[vName] = commMap;
+          }
+
+          // One-time migration of any members/villages added locally on mobile before cloud sync
+          final alreadyMigrated = box.get(_cloudMigratedKey) == true;
+          if (!alreadyMigrated) {
+            for (final entry in localLoaded.entries) {
+              final vName = entry.key;
+              final localComms = entry.value;
+              if (!serverMap.containsKey(vName)) {
+                serverMap[vName] = localComms;
+                _villagesData = serverMap;
+                await _syncVillageToServer(vName, silent: true);
+              } else {
+                bool changed = false;
+                localComms.forEach((cid, localMembers) {
+                  final serverMembers = serverMap[vName]![cid] ?? [];
+                  final serverNames = serverMembers
+                      .map((m) => (m['name'] ?? '').toString().toLowerCase().trim())
+                      .toSet();
+                  for (final lm in localMembers) {
+                    final lid = (lm['id'] ?? '').toString();
+                    final lname = (lm['name'] ?? '').toString().toLowerCase().trim();
+                    if (lid.startsWith('m_') && lname.isNotEmpty && !serverNames.contains(lname)) {
+                      serverMembers.add(lm);
+                      serverNames.add(lname);
+                      changed = true;
+                    }
+                  }
+                  serverMap[vName]![cid] = serverMembers;
+                });
+                if (changed) {
+                  _villagesData = serverMap;
+                  await _syncVillageToServer(vName, silent: true);
+                }
+              }
+            }
+            await box.put(_cloudMigratedKey, true);
+          }
+
+          finalData = serverMap;
+          await box.put(_cacheKey, finalData);
+        } else {
+          // Server has no villages yet -> seed Supabase with local/official roster
+          _villagesData = localLoaded;
+          for (final vName in localLoaded.keys) {
+            await _syncVillageToServer(vName, silent: true);
+          }
+          await box.put(_cloudMigratedKey, true);
+          await box.put(_cacheKey, localLoaded);
+        }
+      }
+    } catch (_) {
+      // Offline fallback: keep localLoaded safely
+    }
+
+    // Ensure official Maradi roster is never empty if offline before first seed
+    if (finalData.containsKey(_defaultVillage)) {
       final official = _officialMaradiRoster();
-      final currentMaradi = loaded[_defaultVillage] ?? _emptyVillageMap();
+      final currentMaradi = finalData[_defaultVillage] ?? _emptyVillageMap();
       bool repaired = false;
       official.forEach((commId, officialMembers) {
         if ((currentMaradi[commId] ?? []).isEmpty && officialMembers.isNotEmpty) {
@@ -309,53 +488,34 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
         }
       });
       if (repaired) {
-        loaded[_defaultVillage] = currentMaradi;
-        await box.put(_cacheKey, loaded);
-      }
-    }
-
-    // Check /api/auth/me for accurate role & village isolation
-    final token = widget.session['accessToken']?.toString() ?? '';
-    if (token.isNotEmpty) {
-      try {
-        final res = await http
-            .get(
-              Uri.parse('${AppConfig.apiBaseUrl}/api/auth/me'),
-              headers: {'Authorization': 'Bearer $token'},
-            )
-            .timeout(const Duration(seconds: 8));
-        if (res.statusCode == 200) {
-          final me = jsonDecode(res.body) as Map<String, dynamic>;
-          if (me['authenticated'] == true) {
-            _isAdmin = (me['role']?.toString().toUpperCase() ?? '') == 'ADMIN';
-            _userVillage = me['village']?.toString();
-          }
-        }
-      } catch (_) {
-        // Use local session fallback
+        finalData[_defaultVillage] = currentMaradi;
+        await box.put(_cacheKey, finalData);
       }
     }
 
     if (!_isAdmin && _userVillage != null && _userVillage!.isNotEmpty) {
-      if (!loaded.containsKey(_userVillage!)) {
-        loaded[_userVillage!] = _emptyVillageMap();
-        await box.put(_cacheKey, loaded);
+      if (!finalData.containsKey(_userVillage!)) {
+        finalData[_userVillage!] = _emptyVillageMap();
+        await box.put(_cacheKey, finalData);
       }
       _selectedVillage = _userVillage!;
-    } else if (!loaded.containsKey(_selectedVillage)) {
-      _selectedVillage = loaded.keys.first;
+    } else if (!finalData.containsKey(_selectedVillage) && finalData.isNotEmpty) {
+      _selectedVillage = finalData.keys.first;
     }
 
     if (!mounted) return;
     setState(() {
-      _villagesData = loaded;
+      _villagesData = finalData;
       _loading = false;
     });
   }
 
-  Future<void> _persistData() async {
+  Future<void> _persistData({String? syncVillage}) async {
     final box = Hive.box(OfflineSyncEngine.cacheBoxName);
     await box.put(_cacheKey, _villagesData);
+    if (syncVillage != null) {
+      await _syncVillageToServer(syncVillage);
+    }
   }
 
   List<String> get _visibleVillages {
@@ -437,11 +597,15 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
         _selectedVillage = lines.first;
       });
       await _persistData();
+      for (final name in lines) {
+        await _syncVillageToServer(name, silent: name != lines.last);
+      }
     }
   }
 
   Future<void> _deleteVillage(String village) async {
     if (village == _defaultVillage || !_isAdmin) return;
+    final vKey = _villageKeys[village] ?? '';
     setState(() {
       _villagesData.remove(village);
       if (_selectedVillage == village) {
@@ -449,6 +613,13 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
       }
     });
     await _persistData();
+    try {
+      await ManaraAuthHttp.delete(
+        '/api/commissions?villageKey=${Uri.encodeComponent(vKey)}&villageName=${Uri.encodeComponent(village)}',
+      );
+    } catch (_) {
+      // ignore if offline
+    }
   }
 
   Future<void> _openMemberSheet({Map<String, dynamic>? existing}) async {
@@ -522,6 +693,7 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
                   final idx = list.indexWhere((e) => e['id'] == existing['id']);
                   if (idx >= 0) {
                     list[idx] = {
+                      ...existing,
                       'id': existing['id'],
                       'name': mName,
                       'role': roleCtrl.text.trim().isEmpty ? 'Membre' : roleCtrl.text.trim(),
@@ -535,6 +707,9 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
                     'name': mName,
                     'role': roleCtrl.text.trim().isEmpty ? 'Membre' : roleCtrl.text.trim(),
                     'phone': phoneCtrl.text.trim(),
+                    'address': '',
+                    'email': '',
+                    'nationalId': '',
                     'notes': '',
                   });
                 }
@@ -543,8 +718,8 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
                   villageMap[_selectedCommission] = list;
                   _villagesData[_selectedVillage] = villageMap;
                 });
-                await _persistData();
                 if (ctx.mounted) Navigator.pop(ctx);
+                await _persistData(syncVillage: _selectedVillage);
               },
               child: Text(_t('save'), style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
@@ -566,7 +741,7 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
       villageMap[_selectedCommission] = list;
       _villagesData[_selectedVillage] = villageMap;
     });
-    await _persistData();
+    await _persistData(syncVillage: _selectedVillage);
   }
 
   @override
@@ -596,6 +771,22 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
               ),
             ],
           ),
+          actions: [
+            IconButton(
+              tooltip: 'Refresh',
+              onPressed: _syncing ? null : _initData,
+              icon: _syncing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: ManaraColors.emeraldBright,
+                      ),
+                    )
+                  : const Icon(Icons.refresh_rounded, color: ManaraColors.emeraldBright),
+            ),
+          ],
         ),
         floatingActionButton: FloatingActionButton.extended(
           backgroundColor: ManaraColors.emerald,
@@ -657,18 +848,29 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
                     ),
                   ),
                   Expanded(
-                    child: members.isEmpty
-                        ? Center(
-                            child: Text(
-                              _t('emptyMembers'),
-                              style: const TextStyle(color: Colors.white54, fontSize: 14),
+                    child: RefreshIndicator(
+                      color: ManaraColors.emerald,
+                      onRefresh: _initData,
+                      child: members.isEmpty
+                          ? ListView(
+                              children: [
+                                SizedBox(
+                                  height: 220,
+                                  child: Center(
+                                    child: Text(
+                                      _t('emptyMembers'),
+                                      style: const TextStyle(color: Colors.white54, fontSize: 14),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                              itemCount: members.length,
+                              itemBuilder: (_, idx) => _buildMemberCard(members[idx], idx + 1),
                             ),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
-                            itemCount: members.length,
-                            itemBuilder: (_, idx) => _buildMemberCard(members[idx], idx + 1),
-                          ),
+                    ),
                   ),
                 ],
               ),
