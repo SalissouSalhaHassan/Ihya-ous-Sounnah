@@ -244,9 +244,13 @@ export default function MosquesManagementPanel({
   const [guards, setGuards] = useState<GuardItem[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [lessons, setLessons] = useState<LessonItem[]>([]);
-  const [selectedDate, setSelectedDate] = useState<string>(
-    () => new Date().toISOString().split("T")[0]
-  );
+  const [selectedDate, setSelectedDate] = useState<string>("");
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setSelectedDate((prev) => prev || new Date().toISOString().split("T")[0]);
+    });
+  }, []);
 
   // Add Guard Form
   const [guardMosqueId, setGuardMosqueId] = useState("");
