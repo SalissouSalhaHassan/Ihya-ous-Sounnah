@@ -75,13 +75,13 @@ class _ManaraMobileAppState extends State<ManaraMobileApp> {
             labelTextStyle: WidgetStateProperty.resolveWith((states) {
               if (states.contains(WidgetState.selected)) {
                 return const TextStyle(
-                  fontSize: 11,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
                 );
               }
               return const TextStyle(
-                fontSize: 10.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w500,
                 color: Color(0xFF94A3B8),
               );
@@ -125,6 +125,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  // 0: Home, 1: Mosques, 2: Quran, 3: Nikah, 4: Security, 5: Fatwa, 6: Sync
   int _currentIndex = 0;
   int _pendingCount = 0;
   bool _isSyncing = false;
@@ -403,12 +404,364 @@ class _HomeScreenState extends State<HomeScreen> {
     _showNotification(_t('saveLocal'), color: const Color(0xFFD97706));
   }
 
-  Widget _buildSyncBanner() {
-    return SyncHeaderBanner(
-      locale: widget.currentLocale,
-      pendingCount: _pendingCount,
-      isSyncing: _isSyncing,
-      onSync: _triggerSync,
+  void _openBilan() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Bilan2026Screen(
+          locale: widget.currentLocale,
+          session: widget.session,
+        ),
+      ),
+    );
+  }
+
+  void _openCommissions() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Commissions2026Screen(
+          locale: widget.currentLocale,
+          session: widget.session,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSideDrawer() {
+    final email = (widget.session['email'] ?? '').toString();
+    final role = (widget.session['role'] ?? 'STAFF').toString().toUpperCase();
+
+    return Drawer(
+      backgroundColor: const Color(0xFF080F1E),
+      child: SafeArea(
+        child: Column(
+          children: [
+            // Sidebar Brand Header
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: ManaraColors.emerald.withValues(alpha: 0.35),
+                          blurRadius: 12,
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: Image.asset('assets/images/logo.jpg', fit: BoxFit.contain),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          "Ihya'ous Sounnah",
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: ManaraColors.emerald.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: ManaraColors.emerald.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: const Text(
+                            'ERP Awqaf',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: ManaraColors.emeraldBright,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Scrollable Sidebar Items
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                children: [
+                  _drawerSectionLabel(_t('drawerMainSection')),
+                  _drawerItem(
+                    icon: Icons.space_dashboard_rounded,
+                    label: _t('navHome'),
+                    color: ManaraColors.emeraldBright,
+                    active: _currentIndex == 0,
+                    onTap: () {
+                      Navigator.pop(context);
+                      setState(() => _currentIndex = 0);
+                    },
+                  ),
+                  _drawerItem(
+                    icon: Icons.mosque_rounded,
+                    label: _t('navMosques'),
+                    color: const Color(0xFF34D399),
+                    active: _currentIndex == 1,
+                    onTap: () {
+                      Navigator.pop(context);
+                      setState(() => _currentIndex = 1);
+                    },
+                  ),
+                  _drawerItem(
+                    icon: Icons.menu_book_rounded,
+                    label: _t('navQuran'),
+                    color: const Color(0xFF2DD4BF),
+                    active: _currentIndex == 2,
+                    onTap: () {
+                      Navigator.pop(context);
+                      setState(() => _currentIndex = 2);
+                    },
+                  ),
+                  _drawerItem(
+                    icon: Icons.favorite_rounded,
+                    label: _t('navNikah'),
+                    color: const Color(0xFFFB7185),
+                    active: _currentIndex == 3,
+                    onTap: () {
+                      Navigator.pop(context);
+                      setState(() => _currentIndex = 3);
+                    },
+                  ),
+                  // Dedicated Sync Item moved into Side Drawer
+                  _drawerItem(
+                    icon: Icons.sync_rounded,
+                    label: _t('navSync'),
+                    color: _pendingCount > 0 ? const Color(0xFFFBBF24) : ManaraColors.sky,
+                    active: _currentIndex == 6,
+                    badge: '$_pendingCount',
+                    onTap: () {
+                      Navigator.pop(context);
+                      setState(() => _currentIndex = 6);
+                    },
+                  ),
+
+                  const SizedBox(height: 14),
+                  _drawerSectionLabel(_t('drawerModulesSection')),
+                  _drawerItem(
+                    icon: Icons.assignment_rounded,
+                    label: _t('bilanTitle'),
+                    color: ManaraColors.emerald,
+                    active: false,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _openBilan();
+                    },
+                  ),
+                  _drawerItem(
+                    icon: Icons.groups_rounded,
+                    label: _t('commissionsTitle'),
+                    color: ManaraColors.sky,
+                    active: false,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _openCommissions();
+                    },
+                  ),
+                  _drawerItem(
+                    icon: Icons.shield_rounded,
+                    label: _t('navSecurity'),
+                    color: const Color(0xFF60A5FA),
+                    active: _currentIndex == 4,
+                    onTap: () {
+                      Navigator.pop(context);
+                      setState(() => _currentIndex = 4);
+                    },
+                  ),
+                  _drawerItem(
+                    icon: Icons.notifications_active_rounded,
+                    label: _t('navFunerals'),
+                    color: const Color(0xFFC084FC),
+                    active: false,
+                    onTap: () {
+                      Navigator.pop(context);
+                      showFuneralQuickDialog(
+                        context: context,
+                        locale: widget.currentLocale,
+                        deceasedNameController: _deceasedNameController,
+                        prayerTimeController: _prayerTimeController,
+                        onSubmit: _recordFuneral,
+                      );
+                    },
+                  ),
+                  _drawerItem(
+                    icon: Icons.auto_stories_rounded,
+                    label: _t('navFatwa'),
+                    color: const Color(0xFFFBBF24),
+                    active: _currentIndex == 5,
+                    onTap: () {
+                      Navigator.pop(context);
+                      setState(() => _currentIndex = 5);
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+            // Sidebar User Footer & Logout
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0D1729),
+                border: Border(
+                  top: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (email.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            role,
+                            style: const TextStyle(
+                              color: ManaraColors.emeraldBright,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFFDA4AF),
+                      side: BorderSide(color: const Color(0xFFF43F5E).withValues(alpha: 0.35)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: widget.onLogout,
+                    icon: const Icon(Icons.logout_rounded, size: 17),
+                    label: Text(
+                      _t('logout'),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _drawerSectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          color: Color(0xFF64748B),
+          letterSpacing: 0.8,
+        ),
+      ),
+    );
+  }
+
+  Widget _drawerItem({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required bool active,
+    required VoidCallback onTap,
+    String? badge,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            decoration: BoxDecoration(
+              color: active ? color.withValues(alpha: 0.14) : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: active ? color.withValues(alpha: 0.35) : Colors.transparent,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: active ? color : color.withValues(alpha: 0.85)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active ? Colors.white : const Color(0xFFCBD5E1),
+                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+                if (badge != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      badge,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -517,13 +870,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       value: '${_cachedMosques.length}',
                       label: _t('navMosques'),
                       accent: ManaraColors.emeraldBright,
+                      onTap: () => setState(() => _currentIndex = 1),
                     ),
                     const SizedBox(width: 10),
                     _heroStatPill(
-                      icon: Icons.bolt_rounded,
+                      icon: Icons.sync_rounded,
                       value: '$_pendingCount',
-                      label: _t('pendingAuditOps'),
+                      label: _t('navSync'),
                       accent: _pendingCount > 0 ? const Color(0xFFFBBF24) : ManaraColors.sky,
+                      onTap: () => setState(() => _currentIndex = 6),
                     ),
                   ],
                 ),
@@ -596,51 +951,55 @@ class _HomeScreenState extends State<HomeScreen> {
     required String value,
     required String label,
     required Color accent,
+    required VoidCallback onTap,
   }) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.25),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(10),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 17, color: accent),
               ),
-              child: Icon(icon, size: 17, color: accent),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    value,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      value,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
                     ),
-                  ),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFFCBD5E1),
-                      fontSize: 10.5,
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFCBD5E1),
+                        fontSize: 10.5,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -682,8 +1041,6 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildHeroWelcomeCard(),
-          const SizedBox(height: 14),
-          _buildSyncBanner(),
           const SizedBox(height: 22),
           _buildSectionHeader(
             _t('governanceSection'),
@@ -697,16 +1054,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icons.assignment_rounded,
             accentColor: const Color(0xFF10B981),
             secondaryColor: const Color(0xFF14B8A6),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => Bilan2026Screen(
-                    locale: widget.currentLocale,
-                    session: widget.session,
-                  ),
-                ),
-              );
-            },
+            onTap: _openBilan,
           ),
           const SizedBox(height: 10),
           ManaraFeaturedCard(
@@ -715,16 +1063,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icons.groups_rounded,
             accentColor: const Color(0xFF38BDF8),
             secondaryColor: const Color(0xFF818CF8),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => Commissions2026Screen(
-                    locale: widget.currentLocale,
-                    session: widget.session,
-                  ),
-                ),
-              );
-            },
+            onTap: _openCommissions,
           ),
           const SizedBox(height: 24),
           _buildSectionHeader(
@@ -742,24 +1081,24 @@ class _HomeScreenState extends State<HomeScreen> {
             childAspectRatio: 1.22,
             children: [
               ManaraNavCard(
+                title: _t('mosquesTitle'),
+                subtitle: _t('subMosques'),
+                icon: Icons.mosque_rounded,
+                color: const Color(0xFF34D399),
+                onTap: () => setState(() => _currentIndex = 1),
+              ),
+              ManaraNavCard(
                 title: _t('quranTitle'),
                 subtitle: _t('subQuran'),
                 icon: Icons.menu_book_rounded,
                 color: const Color(0xFF2DD4BF),
-                onTap: () => setState(() => _currentIndex = 1),
+                onTap: () => setState(() => _currentIndex = 2),
               ),
               ManaraNavCard(
                 title: _t('nikahTitle'),
                 subtitle: _t('subNikah'),
                 icon: Icons.favorite_rounded,
                 color: const Color(0xFFFB7185),
-                onTap: () => setState(() => _currentIndex = 2),
-              ),
-              ManaraNavCard(
-                title: _t('mosquesTitle'),
-                subtitle: _t('subMosques'),
-                icon: Icons.mosque_rounded,
-                color: const Color(0xFF34D399),
                 onTap: () => setState(() => _currentIndex = 3),
               ),
               ManaraNavCard(
@@ -798,8 +1137,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final banner = _buildSyncBanner();
+    const emptyBanner = SizedBox.shrink();
     return Scaffold(
+      drawer: _buildSideDrawer(),
       appBar: AppBar(
         backgroundColor: const Color(0xFF09101D),
         surfaceTintColor: Colors.transparent,
@@ -814,25 +1154,19 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: 34,
+              height: 34,
               padding: const EdgeInsets.all(2.5),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(11),
-                boxShadow: [
-                  BoxShadow(
-                    color: ManaraColors.emerald.withValues(alpha: 0.35),
-                    blurRadius: 10,
-                  ),
-                ],
+                borderRadius: BorderRadius.circular(10),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(7),
                 child: Image.asset('assets/images/logo.jpg', fit: BoxFit.contain),
               ),
             ),
-            const SizedBox(width: 11),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -841,14 +1175,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     "Ihya'ous Sounnah",
                     style: TextStyle(
                       fontWeight: FontWeight.w900,
-                      fontSize: 16.5,
+                      fontSize: 16,
                       color: Colors.white,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     _t('tagline'),
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                    style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8)),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -857,23 +1191,32 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.translate_rounded, color: ManaraColors.emeraldBright, size: 21),
-            color: ManaraColors.surface,
-            onSelected: widget.onLocaleChanged,
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'ar', child: Text('العربية (RTL)')),
-              PopupMenuItem(value: 'fr', child: Text('Français (LTR)')),
-              PopupMenuItem(value: 'ha', child: Text('Harshen Hausa (LTR)')),
-            ],
-          ),
           IconButton(
-            tooltip: _t('logout'),
-            icon: const Icon(Icons.logout_rounded, color: Color(0xFF94A3B8), size: 21),
-            onPressed: widget.onLogout,
+            tooltip: _t('navSync'),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.sync_rounded, color: ManaraColors.emeraldBright, size: 22),
+                if (_pendingCount > 0)
+                  Positioned(
+                    top: -3,
+                    right: -4,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFBBF24),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            onPressed: () => setState(() => _currentIndex = 6),
           ),
         ],
       ),
+      // Bottom Navigation Bar with ONLY 3 primary destinations
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           border: Border(
@@ -881,24 +1224,17 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         child: NavigationBar(
-          height: 68,
-          selectedIndex: _currentIndex,
+          height: 66,
+          selectedIndex: _currentIndex < 3 ? _currentIndex : 0,
           onDestinationSelected: (index) => setState(() => _currentIndex = index),
           destinations: [
             NavigationDestination(
               icon: const Icon(Icons.space_dashboard_outlined),
-              selectedIcon: const Icon(Icons.space_dashboard_rounded, color: ManaraColors.emeraldBright),
+              selectedIcon: const Icon(
+                Icons.space_dashboard_rounded,
+                color: ManaraColors.emeraldBright,
+              ),
               label: _t('navHome'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.menu_book_outlined),
-              selectedIcon: const Icon(Icons.menu_book_rounded, color: Color(0xFF2DD4BF)),
-              label: _t('navQuran'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.favorite_outline_rounded),
-              selectedIcon: const Icon(Icons.favorite_rounded, color: Color(0xFFFB7185)),
-              label: _t('navNikah'),
             ),
             NavigationDestination(
               icon: const Icon(Icons.mosque_outlined),
@@ -906,14 +1242,9 @@ class _HomeScreenState extends State<HomeScreen> {
               label: _t('navMosques'),
             ),
             NavigationDestination(
-              icon: const Icon(Icons.shield_outlined),
-              selectedIcon: const Icon(Icons.shield_rounded, color: Color(0xFF38BDF8)),
-              label: _t('navSecurity'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.auto_stories_outlined),
-              selectedIcon: const Icon(Icons.auto_stories_rounded, color: Color(0xFFFBBF24)),
-              label: _t('navFatwa'),
+              icon: const Icon(Icons.menu_book_outlined),
+              selectedIcon: const Icon(Icons.menu_book_rounded, color: Color(0xFF2DD4BF)),
+              label: _t('navQuran'),
             ),
           ],
         ),
@@ -922,16 +1253,24 @@ class _HomeScreenState extends State<HomeScreen> {
         index: _currentIndex,
         children: [
           _buildHomeDashboardView(),
+          MosquesTab(
+            locale: widget.currentLocale,
+            syncBanner: emptyBanner,
+            mosqueNameController: _mosqueNameController,
+            mosqueCityController: _mosqueCityController,
+            cachedMosques: _cachedMosques,
+            onSave: _recordMosque,
+          ),
           QuranTab(
             locale: widget.currentLocale,
-            syncBanner: banner,
+            syncBanner: emptyBanner,
             studentController: _studentController,
             surahController: _surahController,
             onSave: _recordQuranProgress,
           ),
           NikahTab(
             locale: widget.currentLocale,
-            syncBanner: banner,
+            syncBanner: emptyBanner,
             groomController: _groomController,
             groomRepController: _groomRepController,
             brideController: _brideController,
@@ -948,25 +1287,24 @@ class _HomeScreenState extends State<HomeScreen> {
             onMosqueChanged: (val) => setState(() => _selectedMosqueId = val),
             onSave: _recordNikah,
           ),
-          MosquesTab(
-            locale: widget.currentLocale,
-            syncBanner: banner,
-            mosqueNameController: _mosqueNameController,
-            mosqueCityController: _mosqueCityController,
-            cachedMosques: _cachedMosques,
-            onSave: _recordMosque,
-          ),
           SecurityTab(
             locale: widget.currentLocale,
-            syncBanner: banner,
+            syncBanner: emptyBanner,
             plateController: _plateController,
             onSave: _recordSecurity,
           ),
           FatwaTab(
             locale: widget.currentLocale,
-            syncBanner: banner,
+            syncBanner: emptyBanner,
             questionController: _questionController,
             onSave: _recordFatwa,
+          ),
+          SyncScreenTab(
+            locale: widget.currentLocale,
+            pendingCount: _pendingCount,
+            cachedMosquesCount: _cachedMosques.length,
+            isSyncing: _isSyncing,
+            onSync: _triggerSync,
           ),
         ],
       ),

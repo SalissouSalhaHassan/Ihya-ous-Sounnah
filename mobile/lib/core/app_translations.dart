@@ -112,6 +112,9 @@ class AppTranslations {
       'welcomeBack': 'مرحباً بك في المنظومة الذكية',
       'governanceSection': 'الحوكمة والتقارير الاستراتيجية',
       'syncedReady': 'كافة البيانات متزامنة وجاهزة',
+      'navSync': 'مزامنة الميدان',
+      'drawerMainSection': 'الأقسام الرئيسية',
+      'drawerModulesSection': 'الموديولات والحوكمة',
     },
     'fr': {
       'appName': "Ihya'ous Sounnah",
@@ -224,6 +227,9 @@ class AppTranslations {
       'welcomeBack': 'Bienvenue sur la plateforme',
       'governanceSection': 'Gouvernance & Rapports Stratégiques',
       'syncedReady': 'Toutes les données sont synchronisées',
+      'navSync': 'Synchronisation Terrain',
+      'drawerMainSection': 'SECTIONS PRINCIPALES',
+      'drawerModulesSection': 'MODULES & GOUVERNANCE',
     },
     'ha': {
       'appName': "Ihya'ous Sounnah",
@@ -336,6 +342,9 @@ class AppTranslations {
       'welcomeBack': 'Barka da zuwa tsarin zamani',
       'governanceSection': 'Shugabanci da Rahotanni',
       'syncedReady': 'An daidaita dukkan bayanai',
+      'navSync': 'Aiko da Bayanai',
+      'drawerMainSection': 'BABBAN SASHE',
+      'drawerModulesSection': 'SASSA NA MUSAMMAN',
     },
   };
 

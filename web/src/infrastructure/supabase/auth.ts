@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { headers } from "next/headers";
 import { createClient, type User } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "./server";
 
@@ -44,7 +45,15 @@ function createBearerClient(token: string) {
 }
 
 export async function getAuthContext(req?: NextRequest | Request): Promise<AuthContext | null> {
-  const authHeader = req?.headers.get("authorization");
+  let authHeader = req?.headers.get("authorization") ?? null;
+  if (!authHeader) {
+    try {
+      const reqHeaders = await headers();
+      authHeader = reqHeaders.get("authorization");
+    } catch {
+      authHeader = null;
+    }
+  }
   const bearerToken = authHeader?.startsWith("Bearer ")
     ? authHeader.slice(7).trim()
     : null;

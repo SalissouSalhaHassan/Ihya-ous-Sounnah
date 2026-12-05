@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/infrastructure/supabase/auth";
 
-export async function GET() {
-  const auth = await requireAuth();
+export async function GET(req: NextRequest) {
+  const auth = await requireAuth(undefined, req);
   if (!auth.ok) return auth.response;
 
   const { supabase, user, role, village } = auth.context;
@@ -62,7 +62,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = await requireAuth();
+  const auth = await requireAuth(undefined, req);
   if (!auth.ok) return auth.response;
 
   const { supabase, user, role, organizationId, village } = auth.context;
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const auth = await requireAuth();
+  const auth = await requireAuth(undefined, req);
   if (!auth.ok) return auth.response;
 
   const { supabase, user, role } = auth.context;
