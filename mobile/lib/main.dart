@@ -1378,6 +1378,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           SecurityTab(
             locale: widget.currentLocale,
+            session: widget.session,
             syncBanner: emptyBanner,
             plateController: _plateController,
             onSave: _recordSecurity,

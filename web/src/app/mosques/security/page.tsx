@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { useLocale } from "@/lib/locale-context";
 import { SECURITY_DICT } from "@/lib/module-i18n";
+import SecurityOfficersPanel from "@/components/SecurityOfficersPanel";
 
 interface Vehicle {
   id: string;
@@ -80,7 +81,7 @@ export default function MosqueSecurityPage() {
   const { currentLocale, isRtl } = useLocale();
   const dict = SECURITY_DICT[currentLocale];
 
-  const [activeTab, setActiveTab] = useState<"parking" | "incidents" | "lost_found">("parking");
+  const [activeTab, setActiveTab] = useState<"officers" | "parking" | "incidents" | "lost_found">("officers");
   const [searchQuery, setSearchQuery] = useState("");
 
   // سجل المركبات
@@ -459,7 +460,7 @@ export default function MosqueSecurityPage() {
       <div className="max-w-6xl mx-auto space-y-8">
         
         {/* Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/80 backdrop-blur border border-slate-800 p-6 rounded-3xl shadow-xl">
+        <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/80 backdrop-blur border border-slate-800 p-6 rounded-3xl shadow-xl">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-rose-600 to-orange-500 flex items-center justify-center shadow-lg shadow-rose-900/30 shrink-0">
               <ShieldAlert className="w-7 h-7 text-white stroke-[2.5]" />
@@ -496,8 +497,19 @@ export default function MosqueSecurityPage() {
         )}
 
         {/* Tab Navigation */}
-        <div className="flex gap-2 p-1.5 bg-slate-900 rounded-2xl border border-slate-800">
+        <div className="print:hidden flex flex-wrap gap-2 p-1.5 bg-slate-900 rounded-2xl border border-slate-800">
           {[
+            {
+              id: "officers",
+              label:
+                currentLocale === "ar"
+                  ? "رجال الأمن (AGAJI)"
+                  : currentLocale === "fr"
+                    ? "Agents Sécurité"
+                    : "Jami'an Tsaro",
+              icon: UserCheck,
+              count: 0,
+            },
             { id: "parking", label: dict.tabParking, icon: Car, count: vehicles.filter(v => v.status === "PARKED").length },
             { id: "incidents", label: dict.tabIncidents, icon: AlertTriangle, count: incidents.filter(i => i.status === "INVESTIGATING").length },
             { id: "lost_found", label: dict.tabLost, icon: Package, count: lostItems.filter(l => l.status === "SAFEKEEPING").length },
@@ -505,17 +517,16 @@ export default function MosqueSecurityPage() {
             <button
               key={tab.id}
               onClick={() =>
-                setActiveTab(tab.id as "parking" | "incidents" | "lost_found")
+                setActiveTab(tab.id as "officers" | "parking" | "incidents" | "lost_found")
               }
-              className={`flex-1 py-3 px-3 sm:px-4 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`flex-1 min-w-[120px] py-3 px-3 sm:px-4 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${
                 activeTab === tab.id
                   ? "bg-rose-600 text-white shadow-md shadow-rose-900/40"
                   : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
               }`}
             >
               <tab.icon className="w-4 h-4" />
-              <span className="hidden sm:inline">{tab.label}</span>
-              <span className="sm:hidden">{tab.label.slice(0, 15)}...</span>
+              <span className="truncate">{tab.label}</span>
               {tab.count > 0 && (
                 <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${activeTab === tab.id ? "bg-white/20 text-white" : "bg-slate-800 text-rose-400"}`}>
                   {tab.count}
@@ -525,7 +536,11 @@ export default function MosqueSecurityPage() {
           ))}
         </div>
 
+        {/* Tab 0: Security Officers Personal Profiles & Official Form */}
+        {activeTab === "officers" && <SecurityOfficersPanel />}
+
         {/* Search & Actions Bar */}
+        {activeTab !== "officers" && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900/60 p-4 rounded-2xl border border-slate-800">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-500" />
@@ -568,6 +583,7 @@ export default function MosqueSecurityPage() {
             )}
           </div>
         </div>
+        )}
 
         {/* ============================================================== */}
         {/* Tab 1: Vehicle Parking */}
