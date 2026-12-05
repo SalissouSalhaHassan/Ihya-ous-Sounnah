@@ -1340,11 +1340,13 @@ class _HomeScreenState extends State<HomeScreen> {
           _buildHomeDashboardView(),
           MosquesTab(
             locale: widget.currentLocale,
+            session: widget.session,
             syncBanner: emptyBanner,
             mosqueNameController: _mosqueNameController,
             mosqueCityController: _mosqueCityController,
             cachedMosques: _cachedMosques,
             onSave: _recordMosque,
+            onMosquesUpdated: _refreshLocalState,
           ),
           QuranTab(
             locale: widget.currentLocale,

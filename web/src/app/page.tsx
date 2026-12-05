@@ -35,18 +35,11 @@ import {
 import { LOCALES } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { supabase } from "@/infrastructure/supabase/client";
+import MosquesManagementPanel, {
+  type EnhancedMosqueItem,
+} from "@/components/MosquesManagementPanel";
 
-interface MosqueItem {
-  id: string;
-  name: string;
-  type: string;
-  city?: string;
-  village?: string;
-  capacity?: number;
-  has_water_well?: boolean;
-  has_solar_power?: boolean;
-  imam?: string;
-}
+type MosqueItem = EnhancedMosqueItem;
 
 interface CircleItem {
   id: string;
@@ -134,6 +127,11 @@ export default function HomePage() {
   const [hasWaterWell, setHasWaterWell] = useState(true);
   const [hasSolarPower, setHasSolarPower] = useState(true);
   const [imamName, setImamName] = useState("");
+  const [deputyImamName, setDeputyImamName] = useState("");
+  const [muezzinName, setMuezzinName] = useState("");
+  const [deputyMuezzinName, setDeputyMuezzinName] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
 
   // نافذة فتح حلقة قرآن جديدة
   const [isCircleModalOpen, setIsCircleModalOpen] = useState(false);
@@ -205,6 +203,8 @@ export default function HomePage() {
           type: string;
           city: string | null;
           village: string | null;
+          latitude: number | null;
+          longitude: number | null;
           capacity: number | null;
           has_water_well: boolean;
           has_solar_power: boolean;
@@ -216,10 +216,16 @@ export default function HomePage() {
             name: m.name,
             type: m.type,
             city: m.city ? `${m.city} ${m.village ? "- " + m.village : ""}` : "النيجر",
+            village: m.village || "",
+            latitude: m.latitude,
+            longitude: m.longitude,
             capacity: m.capacity || 100,
             has_water_well: m.has_water_well,
             has_solar_power: m.has_solar_power,
             imam: m.mosque_staff?.find((s) => s.role === "IMAM")?.full_name || "معتمد لدى الهيئة",
+            deputyImam: m.mosque_staff?.find((s) => s.role === "DEPUTY_IMAM")?.full_name || "",
+            muezzin: m.mosque_staff?.find((s) => s.role === "MUEZZIN")?.full_name || "",
+            deputyMuezzin: m.mosque_staff?.find((s) => s.role === "DEPUTY_MUEZZIN")?.full_name || "",
           }))
         );
       } else if (mRes.status === 401 || mRes.status === 403) {
@@ -298,6 +304,11 @@ export default function HomePage() {
           hasWaterWell,
           hasSolarPower,
           imamName: imamName.trim() || undefined,
+          deputyImamName: deputyImamName.trim() || undefined,
+          muezzinName: muezzinName.trim() || undefined,
+          deputyMuezzinName: deputyMuezzinName.trim() || undefined,
+          latitude: latitude.trim() ? Number(latitude) : undefined,
+          longitude: longitude.trim() ? Number(longitude) : undefined,
         }),
       });
 
@@ -311,6 +322,11 @@ export default function HomePage() {
           setName("");
           setVillage("");
           setImamName("");
+          setDeputyImamName("");
+          setMuezzinName("");
+          setDeputyMuezzinName("");
+          setLatitude("");
+          setLongitude("");
         }, 1200);
       } else {
         alert("حدث خطأ أثناء التسجيل");
@@ -511,87 +527,12 @@ export default function HomePage() {
       {/* 3. Main Dashboard Content */}
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
 
-        {/* Tab 1: Mosques Module */}
+        {/* Tab 1: Mosques Module (Leadership + GPS + Guards & Attendance + Majalis al-Ilm) */}
         {activeTab === "mosques" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-emerald-950/40 via-slate-900 to-slate-900 p-6 rounded-3xl border border-emerald-900/30">
-              <div>
-                <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-                  <Building2 className="w-6 h-6 text-emerald-400" />
-                  {t.mosqueModule.title}
-                </h2>
-                <p className="text-sm text-slate-400 mt-1">
-                  {t.mosqueModule.desc}
-                </p>
-              </div>
-
-              <button
-                onClick={() => setIsMosqueModalOpen(true)}
-                className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-sm rounded-xl transition shadow-lg shadow-emerald-900/40 flex items-center gap-2 active:scale-95 cursor-pointer ring-2 ring-emerald-400/30"
-              >
-                <Plus className="w-4 h-4 stroke-[3]" />
-                {t.mosqueModule.addMosque}
-              </button>
-            </div>
-
-            {/* Mosques Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {mosquesList.map((mosque) => (
-                <div
-                  key={mosque.id}
-                  className="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 hover:border-emerald-600/50 transition-all flex flex-col justify-between group shadow-sm hover:shadow-emerald-950/30"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2 mb-3">
-                      <h3 className="font-bold text-white text-base group-hover:text-emerald-400 transition">
-                        {mosque.name}
-                      </h3>
-                      <span className="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        {mosque.type === "JUMA" ? t.mosqueModule.jumaLabel : t.mosqueModule.musallaLabel}
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-slate-400 flex items-center gap-1.5 mb-4">
-                      <MapPin className="w-3.5 h-3.5 text-slate-500" />
-                      {mosque.city}
-                    </p>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs mb-4">
-                      <div className="bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/40">
-                        <span className="text-slate-400 block text-[10px]">{t.mosqueModule.capacity}</span>
-                        <span className="font-bold text-white text-sm">{mosque.capacity}</span>
-                      </div>
-                      <div className="bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/40">
-                        <span className="text-slate-400 block text-[10px]">{t.mosqueModule.imamLabel}</span>
-                        <span className="font-bold text-white text-xs truncate block">{mosque.imam || t.mosqueModule.certifiedImam}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 mb-4">
-                      {mosque.has_water_well && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-300 bg-cyan-950/60 px-2 py-1 rounded-lg border border-cyan-800/50">
-                          <Droplet className="w-3 h-3" /> {t.mosqueModule.wellAvailable}
-                        </span>
-                      )}
-                      {mosque.has_solar_power && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 bg-amber-950/60 px-2 py-1 rounded-lg border border-amber-800/50">
-                          <Sun className="w-3 h-3" /> {t.mosqueModule.solarAvailable}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <a
-                    href="/mosques/maintenance"
-                    className="w-full py-2 bg-slate-800 hover:bg-slate-700/80 text-slate-200 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <span>{t.mosqueModule.viewDetails}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              ))}
-            </div>
-          </div>
+          <MosquesManagementPanel
+            mosques={mosquesList}
+            onOpenAddModal={() => setIsMosqueModalOpen(true)}
+          />
         )}
 
         {/* Tab 2: Quran Circles Module */}
@@ -958,9 +899,50 @@ export default function HomePage() {
                     <input type="text" value={village} onChange={(e) => setVillage(e.target.value)} placeholder="الحي" className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white" />
                   </div>
                 </div>
-                <div>
-                  <label className="text-slate-300 font-bold block mb-1">الإمام المعتمد:</label>
-                  <input type="text" value={imamName} onChange={(e) => setImamName(e.target.value)} placeholder="اسم الإمام" className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white" />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-slate-300 font-bold block mb-1">اسم الإمام:</label>
+                    <input type="text" value={imamName} onChange={(e) => setImamName(e.target.value)} placeholder="اسم الإمام" className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white" />
+                  </div>
+                  <div>
+                    <label className="text-slate-300 font-bold block mb-1">نائب الإمام:</label>
+                    <input type="text" value={deputyImamName} onChange={(e) => setDeputyImamName(e.target.value)} placeholder="اسم نائب الإمام" className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-slate-300 font-bold block mb-1">اسم المؤذن:</label>
+                    <input type="text" value={muezzinName} onChange={(e) => setMuezzinName(e.target.value)} placeholder="اسم المؤذن" className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white" />
+                  </div>
+                  <div>
+                    <label className="text-slate-300 font-bold block mb-1">نائب المؤذن:</label>
+                    <input type="text" value={deputyMuezzinName} onChange={(e) => setDeputyMuezzinName(e.target.value)} placeholder="اسم نائب المؤذن" className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white" />
+                  </div>
+                </div>
+                <div className="bg-slate-950/70 border border-emerald-900/40 rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-emerald-400 font-bold flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5" /> الموقع الجغرافي للمسجد (GPS)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (typeof navigator !== "undefined" && navigator.geolocation) {
+                          navigator.geolocation.getCurrentPosition((pos) => {
+                            setLatitude(pos.coords.latitude.toFixed(6));
+                            setLongitude(pos.coords.longitude.toFixed(6));
+                          });
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 font-bold text-[11px] cursor-pointer"
+                    >
+                      تحديد موقعي الآن
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <input type="number" step="any" value={latitude} onChange={(e) => setLatitude(e.target.value)} placeholder="خط العرض (Latitude)" className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2 text-white" />
+                    <input type="number" step="any" value={longitude} onChange={(e) => setLongitude(e.target.value)} placeholder="خط الطول (Longitude)" className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2 text-white" />
+                  </div>
                 </div>
                 <div className="pt-4 flex justify-end gap-3 border-t border-slate-800">
                   <button type="button" onClick={() => setIsMosqueModalOpen(false)} className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl cursor-pointer">إلغاء</button>

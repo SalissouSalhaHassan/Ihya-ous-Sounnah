@@ -92,15 +92,61 @@ export async function POST(req: NextRequest) {
         let outcome = "PROCESSED";
 
         if (item.entityType === "MOSQUE") {
-          const { error } = await supabase.from("mosques").insert({
-            id: UUID_REGEX.test(item.entityId) ? item.entityId : undefined,
-            organization_id: orgId,
-            name: String(item.payload.name || "مسجد ميداني"),
-            type: String(item.payload.type || "JUMA"),
-            city: item.payload.city ? String(item.payload.city) : null,
-            capacity: Number(item.payload.capacity) || 100,
-          });
+          const lat =
+            item.payload.latitude !== undefined && item.payload.latitude !== null && item.payload.latitude !== ""
+              ? Number(item.payload.latitude)
+              : null;
+          const lng =
+            item.payload.longitude !== undefined && item.payload.longitude !== null && item.payload.longitude !== ""
+              ? Number(item.payload.longitude)
+              : null;
+          const { data: insertedMosque, error } = await supabase
+            .from("mosques")
+            .insert({
+              id: UUID_REGEX.test(item.entityId) ? item.entityId : undefined,
+              organization_id: orgId,
+              name: String(item.payload.name || "مسجد ميداني"),
+              type: String(item.payload.type || "JUMA"),
+              city: item.payload.city ? String(item.payload.city) : null,
+              village: item.payload.village ? String(item.payload.village) : null,
+              latitude: lat !== null && Number.isFinite(lat) ? lat : null,
+              longitude: lng !== null && Number.isFinite(lng) ? lng : null,
+              capacity: Number(item.payload.capacity) || 100,
+            })
+            .select("id")
+            .single();
           if (error) throw new Error(error.message);
+
+          if (insertedMosque?.id) {
+            const staffToAdd: {
+              organization_id: string;
+              mosque_id: string;
+              full_name: string;
+              role: string;
+              status: string;
+            }[] = [];
+            const roleMap: [unknown, string][] = [
+              [item.payload.imamName, "IMAM"],
+              [item.payload.deputyImamName, "DEPUTY_IMAM"],
+              [item.payload.muezzinName, "MUEZZIN"],
+              [item.payload.deputyMuezzinName, "DEPUTY_MUEZZIN"],
+            ];
+            for (const [val, rCode] of roleMap) {
+              const s = typeof val === "string" ? val.trim() : "";
+              if (s) {
+                staffToAdd.push({
+                  organization_id: orgId,
+                  mosque_id: insertedMosque.id,
+                  full_name: s,
+                  role: rCode,
+                  status: "ACTIVE",
+                });
+              }
+            }
+            if (staffToAdd.length > 0) {
+              await supabase.from("mosque_staff").insert(staffToAdd);
+            }
+          }
           rule = "FIELD_LEVEL_MERGE";
           outcome = "INSERTED";
         } else if (item.entityType === "QURAN_PROGRESS") {
