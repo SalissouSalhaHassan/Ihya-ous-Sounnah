@@ -1,9 +1,8 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 import 'core/app_config.dart';
 import 'core/app_translations.dart';
+import 'core/auth_http.dart';
 import 'core/offline_sync_engine.dart';
 import 'core/sync_client.dart';
 import 'features/auth/login_screen.dart';
@@ -129,7 +128,15 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   // 0: Home, 1: Mosques, 2: Quran, 3: Nikah, 4: Security, 5: Fatwa, 6: Sync
   int _currentIndex = 0;
+  final Map<int, int> _tabReloadTicks = {};
   int _pendingCount = 0;
+
+  void _switchTab(int index) {
+    setState(() {
+      _currentIndex = index;
+      _tabReloadTicks[index] = (_tabReloadTicks[index] ?? 0) + 1;
+    });
+  }
   bool _isSyncing = false;
   List<Map<String, dynamic>> _cachedMosques = [];
   String? _selectedMosqueId;
@@ -359,18 +366,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // 1. Try direct online submission to /api/marriage first
     bool syncedOnline = false;
-    final token = (widget.session['accessToken'] ?? '').toString();
     try {
-      final res = await http
-          .post(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/marriage'),
-            headers: {
-              'Authorization': 'Bearer $token',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(payload),
-          )
-          .timeout(const Duration(seconds: 12));
+      final res = await ManaraAuthHttp.post('/api/marriage', payload);
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         syncedOnline = true;
@@ -601,7 +598,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     active: _currentIndex == 0,
                     onTap: () {
                       Navigator.pop(context);
-                      setState(() => _currentIndex = 0);
+                      _switchTab(0);
                     },
                   ),
                   _drawerItem(
@@ -611,7 +608,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     active: _currentIndex == 1,
                     onTap: () {
                       Navigator.pop(context);
-                      setState(() => _currentIndex = 1);
+                      _switchTab(1);
                     },
                   ),
                   _drawerItem(
@@ -621,7 +618,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     active: _currentIndex == 2,
                     onTap: () {
                       Navigator.pop(context);
-                      setState(() => _currentIndex = 2);
+                      _switchTab(2);
                     },
                   ),
                   _drawerItem(
@@ -631,7 +628,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     active: _currentIndex == 3,
                     onTap: () {
                       Navigator.pop(context);
-                      setState(() => _currentIndex = 3);
+                      _switchTab(3);
                     },
                   ),
                   // Dedicated Sync Item moved into Side Drawer
@@ -643,7 +640,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     badge: '$_pendingCount',
                     onTap: () {
                       Navigator.pop(context);
-                      setState(() => _currentIndex = 6);
+                      _switchTab(6);
                     },
                   ),
 
@@ -676,7 +673,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     active: _currentIndex == 4,
                     onTap: () {
                       Navigator.pop(context);
-                      setState(() => _currentIndex = 4);
+                      _switchTab(4);
                     },
                   ),
                   _drawerItem(
@@ -702,7 +699,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     active: _currentIndex == 5,
                     onTap: () {
                       Navigator.pop(context);
-                      setState(() => _currentIndex = 5);
+                      _switchTab(5);
                     },
                   ),
                 ],
@@ -955,7 +952,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       value: '${_cachedMosques.length}',
                       label: _t('navMosques'),
                       accent: ManaraColors.emeraldBright,
-                      onTap: () => setState(() => _currentIndex = 1),
+                      onTap: () => _switchTab(1),
                     ),
                     const SizedBox(width: 10),
                     _heroStatPill(
@@ -963,7 +960,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       value: '$_pendingCount',
                       label: _t('navSync'),
                       accent: _pendingCount > 0 ? const Color(0xFFFBBF24) : ManaraColors.sky,
-                      onTap: () => setState(() => _currentIndex = 6),
+                      onTap: () => _switchTab(6),
                     ),
                   ],
                 ),
@@ -1170,28 +1167,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 subtitle: _t('subMosques'),
                 icon: Icons.mosque_rounded,
                 color: const Color(0xFF34D399),
-                onTap: () => setState(() => _currentIndex = 1),
+                onTap: () => _switchTab(1),
               ),
               ManaraNavCard(
                 title: _t('quranTitle'),
                 subtitle: _t('subQuran'),
                 icon: Icons.menu_book_rounded,
                 color: const Color(0xFF2DD4BF),
-                onTap: () => setState(() => _currentIndex = 2),
+                onTap: () => _switchTab(2),
               ),
               ManaraNavCard(
                 title: _t('nikahTitle'),
                 subtitle: _t('subNikah'),
                 icon: Icons.favorite_rounded,
                 color: const Color(0xFFFB7185),
-                onTap: () => setState(() => _currentIndex = 3),
+                onTap: () => _switchTab(3),
               ),
               ManaraNavCard(
                 title: _t('securityTitle'),
                 subtitle: _t('subSecurity'),
                 icon: Icons.shield_rounded,
                 color: const Color(0xFF38BDF8),
-                onTap: () => setState(() => _currentIndex = 4),
+                onTap: () => _switchTab(4),
               ),
               ManaraNavCard(
                 title: _t('funeralsTitle'),
@@ -1211,7 +1208,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 subtitle: _t('subFatwa'),
                 icon: Icons.school_rounded,
                 color: const Color(0xFFFBBF24),
-                onTap: () => setState(() => _currentIndex = 5),
+                onTap: () => _switchTab(5),
               ),
             ],
           ),
@@ -1297,7 +1294,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
               ],
             ),
-            onPressed: () => setState(() => _currentIndex = 6),
+            onPressed: () => _switchTab(6),
           ),
         ],
       ),
@@ -1311,7 +1308,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: NavigationBar(
           height: 66,
           selectedIndex: _currentIndex < 3 ? _currentIndex : 0,
-          onDestinationSelected: (index) => setState(() => _currentIndex = index),
+          onDestinationSelected: _switchTab,
           destinations: [
             NavigationDestination(
               icon: const Icon(Icons.space_dashboard_outlined),
@@ -1347,6 +1344,7 @@ class _HomeScreenState extends State<HomeScreen> {
             cachedMosques: _cachedMosques,
             onSave: _recordMosque,
             onMosquesUpdated: _refreshLocalState,
+            reloadTick: _tabReloadTicks[1] ?? 0,
           ),
           QuranTab(
             locale: widget.currentLocale,
@@ -1355,6 +1353,7 @@ class _HomeScreenState extends State<HomeScreen> {
             studentController: _studentController,
             surahController: _surahController,
             onSave: _recordQuranProgress,
+            reloadTick: _tabReloadTicks[2] ?? 0,
           ),
           NikahTab(
             locale: widget.currentLocale,
@@ -1375,6 +1374,7 @@ class _HomeScreenState extends State<HomeScreen> {
             selectedMosqueId: _selectedMosqueId,
             onMosqueChanged: (val) => setState(() => _selectedMosqueId = val),
             onSave: _recordNikah,
+            reloadTick: _tabReloadTicks[3] ?? 0,
           ),
           SecurityTab(
             locale: widget.currentLocale,
@@ -1382,6 +1382,8 @@ class _HomeScreenState extends State<HomeScreen> {
             syncBanner: emptyBanner,
             plateController: _plateController,
             onSave: _recordSecurity,
+            reloadTick: _tabReloadTicks[4] ?? 0,
+            onSessionExpired: widget.onLogout,
           ),
           FatwaTab(
             locale: widget.currentLocale,

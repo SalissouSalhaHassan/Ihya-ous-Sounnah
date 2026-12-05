@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'auth_http.dart';
 import 'offline_sync_engine.dart';
 
 /// عميل المزامنة الحقيقي بين الجوال وخادم منصة منارة
@@ -41,11 +42,14 @@ class ManaraSyncClient {
     final user = (data['user'] as Map?)?.cast<String, dynamic>() ?? {};
     await OfflineSyncEngine.saveSession(
       accessToken: data['accessToken'] as String,
+      refreshToken: data['refreshToken']?.toString(),
+      expiresAt: data['expiresAt'] is num ? (data['expiresAt'] as num).toInt() : null,
       userId: (user['id'] ?? '').toString(),
       email: (user['email'] ?? email).toString(),
       role: (user['role'] ?? 'VIEWER').toString(),
       organizationId: user['organizationId']?.toString(),
       fullName: user['fullName']?.toString(),
+      village: user['village']?.toString(),
     );
 
     return data;
@@ -64,17 +68,34 @@ class ManaraSyncClient {
       'batch': pendingItems.map((item) => item.toMap()).toList(),
     };
 
+    final freshToken = await ManaraAuthHttp.getValidAccessToken() ?? accessToken;
     final url = Uri.parse('$serverBaseUrl/api/sync/delta');
-    final response = await http
+    var response = await http
         .post(
           url,
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer $accessToken',
+            'Authorization': 'Bearer $freshToken',
           },
           body: jsonEncode(payload),
         )
-        .timeout(const Duration(seconds: 15));
+        .timeout(const Duration(seconds: 20));
+
+    if (response.statusCode == 401) {
+      final retriedToken = await ManaraAuthHttp.getValidAccessToken(forceRefresh: true);
+      if (retriedToken != null && retriedToken.isNotEmpty && retriedToken != freshToken) {
+        response = await http
+            .post(
+              url,
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $retriedToken',
+              },
+              body: jsonEncode(payload),
+            )
+            .timeout(const Duration(seconds: 20));
+      }
+    }
 
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw Exception('UNAUTHORIZED');

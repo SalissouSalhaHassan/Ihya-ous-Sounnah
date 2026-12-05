@@ -1,10 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
-import '../../core/app_config.dart';
 import '../../core/app_translations.dart';
+import '../../core/auth_http.dart';
 import '../../core/offline_sync_engine.dart';
 import '../shared/manara_widgets.dart';
 
@@ -17,6 +16,7 @@ class MosquesTab extends StatefulWidget {
   final List<Map<String, dynamic>> cachedMosques;
   final VoidCallback onSave;
   final VoidCallback onMosquesUpdated;
+  final int reloadTick;
 
   const MosquesTab({
     super.key,
@@ -28,6 +28,7 @@ class MosquesTab extends StatefulWidget {
     required this.cachedMosques,
     required this.onSave,
     required this.onMosquesUpdated,
+    this.reloadTick = 0,
   });
 
   @override
@@ -63,7 +64,6 @@ class _MosquesTabState extends State<MosquesTab> {
 
   String _t(String key) => AppTranslations.get(key, widget.locale);
 
-  String get _token => (widget.session['accessToken'] ?? '').toString();
   String get _staffId => (widget.session['userId'] ?? 'STAFF_MOBILE').toString();
 
   @override
@@ -71,6 +71,14 @@ class _MosquesTabState extends State<MosquesTab> {
     super.initState();
     _mosques = List<Map<String, dynamic>>.from(widget.cachedMosques);
     _loadAll();
+  }
+
+  @override
+  void didUpdateWidget(covariant MosquesTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reloadTick != oldWidget.reloadTick) {
+      _loadAll();
+    }
   }
 
   @override
@@ -91,12 +99,7 @@ class _MosquesTabState extends State<MosquesTab> {
 
     // 1. Fetch Mosques (with full staff + GPS)
     try {
-      final mRes = await http
-          .get(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/mosques'),
-            headers: {'Authorization': 'Bearer $_token'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final mRes = await ManaraAuthHttp.get('/api/mosques');
       if (mRes.statusCode == 200) {
         final data = jsonDecode(mRes.body) as Map<String, dynamic>;
         final raw = (data['mosques'] as List?) ?? [];
@@ -112,12 +115,7 @@ class _MosquesTabState extends State<MosquesTab> {
 
     // 2. Fetch Guards, Attendance, and Majalis al-Ilm Lessons
     try {
-      final eRes = await http
-          .get(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/mosques/extras'),
-            headers: {'Authorization': 'Bearer $_token'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final eRes = await ManaraAuthHttp.get('/api/mosques/extras');
       if (eRes.statusCode == 200) {
         final data = jsonDecode(eRes.body) as Map<String, dynamic>;
         _guards = ((data['guards'] as List?) ?? [])
@@ -235,12 +233,9 @@ class _MosquesTabState extends State<MosquesTab> {
     if (!await _confirmDelete()) return;
 
     try {
-      final res = await http
-          .delete(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/mosques?id=${Uri.encodeComponent(id)}'),
-            headers: {'Authorization': 'Bearer $_token'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final res = await ManaraAuthHttp.delete(
+        '/api/mosques?id=${Uri.encodeComponent(id)}',
+      );
       if (res.statusCode == 200) {
         await _loadAll();
         _snack(_t('deletedSuccess'), ManaraColors.emerald);
@@ -284,18 +279,9 @@ class _MosquesTabState extends State<MosquesTab> {
 
     bool syncedOnline = false;
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/mosques');
-      final headers = {
-        'Authorization': 'Bearer $_token',
-        'Content-Type': 'application/json',
-      };
       final res = isEdit
-          ? await http
-              .patch(uri, headers: headers, body: jsonEncode(payload))
-              .timeout(const Duration(seconds: 12))
-          : await http
-              .post(uri, headers: headers, body: jsonEncode(payload))
-              .timeout(const Duration(seconds: 12));
+          ? await ManaraAuthHttp.patch('/api/mosques', payload)
+          : await ManaraAuthHttp.post('/api/mosques', payload);
       if (res.statusCode == 200 || res.statusCode == 201) {
         syncedOnline = true;
       }
@@ -335,14 +321,9 @@ class _MosquesTabState extends State<MosquesTab> {
     if (!await _confirmDelete()) return;
 
     try {
-      final res = await http
-          .delete(
-            Uri.parse(
-              '${AppConfig.apiBaseUrl}/api/mosques/extras?kind=$kind&id=${Uri.encodeComponent(id)}',
-            ),
-            headers: {'Authorization': 'Bearer $_token'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final res = await ManaraAuthHttp.delete(
+        '/api/mosques/extras?kind=$kind&id=${Uri.encodeComponent(id)}',
+      );
       if (res.statusCode == 200) {
         await _loadAll();
         _snack(_t('deletedSuccess'), ManaraColors.emerald);
@@ -459,18 +440,9 @@ class _MosquesTabState extends State<MosquesTab> {
                   if (isEdit) body['id'] = existing['id'];
 
                   try {
-                    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/mosques/extras');
-                    final headers = {
-                      'Authorization': 'Bearer $_token',
-                      'Content-Type': 'application/json',
-                    };
                     final res = isEdit
-                        ? await http
-                            .patch(uri, headers: headers, body: jsonEncode(body))
-                            .timeout(const Duration(seconds: 10))
-                        : await http
-                            .post(uri, headers: headers, body: jsonEncode(body))
-                            .timeout(const Duration(seconds: 10));
+                        ? await ManaraAuthHttp.patch('/api/mosques/extras', body)
+                        : await ManaraAuthHttp.post('/api/mosques/extras', body);
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (res.statusCode == 200 || res.statusCode == 201) {
                       await _loadAll();
@@ -520,25 +492,16 @@ class _MosquesTabState extends State<MosquesTab> {
     });
 
     try {
-      final res = await http
-          .post(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/mosques/extras'),
-            headers: {
-              'Authorization': 'Bearer $_token',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode({
-              'kind': 'ATTENDANCE',
-              'guardId': guardId,
-              'guardName': guardName,
-              'mosqueId': mosqueId,
-              'mosqueName': mosqueName,
-              'date': _selectedDate,
-              'status': status,
-              'shift': (guard['status'] ?? 'DAY_SHIFT').toString(),
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      final res = await ManaraAuthHttp.post('/api/mosques/extras', {
+        'kind': 'ATTENDANCE',
+        'guardId': guardId,
+        'guardName': guardName,
+        'mosqueId': mosqueId,
+        'mosqueName': mosqueName,
+        'date': _selectedDate,
+        'status': status,
+        'shift': (guard['status'] ?? 'DAY_SHIFT').toString(),
+      });
       if (res.statusCode == 200 || res.statusCode == 201) {
         _snack(_t('savedOnline'), ManaraColors.emerald);
       }
@@ -653,18 +616,9 @@ class _MosquesTabState extends State<MosquesTab> {
                   if (isEdit) body['id'] = existing['id'];
 
                   try {
-                    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/mosques/extras');
-                    final headers = {
-                      'Authorization': 'Bearer $_token',
-                      'Content-Type': 'application/json',
-                    };
                     final res = isEdit
-                        ? await http
-                            .patch(uri, headers: headers, body: jsonEncode(body))
-                            .timeout(const Duration(seconds: 10))
-                        : await http
-                            .post(uri, headers: headers, body: jsonEncode(body))
-                            .timeout(const Duration(seconds: 10));
+                        ? await ManaraAuthHttp.patch('/api/mosques/extras', body)
+                        : await ManaraAuthHttp.post('/api/mosques/extras', body);
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (res.statusCode == 200 || res.statusCode == 201) {
                       await _loadAll();

@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:http/http.dart' as http;
-import '../../core/app_config.dart';
 import '../../core/app_translations.dart';
+import '../../core/auth_http.dart';
 import '../../core/offline_sync_engine.dart';
 import '../shared/manara_widgets.dart';
 
@@ -26,6 +25,7 @@ class NikahTab extends StatefulWidget {
   final String? selectedMosqueId;
   final ValueChanged<String?> onMosqueChanged;
   final Future<bool> Function() onSave;
+  final int reloadTick;
 
   const NikahTab({
     super.key,
@@ -47,6 +47,7 @@ class NikahTab extends StatefulWidget {
     required this.selectedMosqueId,
     required this.onMosqueChanged,
     required this.onSave,
+    this.reloadTick = 0,
   });
 
   @override
@@ -71,21 +72,20 @@ class _NikahTabState extends State<NikahTab> {
     _loadContracts();
   }
 
+  @override
+  void didUpdateWidget(covariant NikahTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reloadTick != oldWidget.reloadTick) {
+      _loadContracts();
+    }
+  }
+
   Future<void> _loadContracts() async {
     setState(() => _loading = true);
     final box = Hive.box(OfflineSyncEngine.cacheBoxName);
-    final token = widget.session['accessToken']?.toString() ?? '';
 
     try {
-      final res = await http
-          .get(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/marriage'),
-            headers: {
-              'Authorization': 'Bearer $token',
-              'Content-Type': 'application/json',
-            },
-          )
-          .timeout(const Duration(seconds: 12));
+      final res = await ManaraAuthHttp.get('/api/marriage');
 
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;

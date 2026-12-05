@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:http/http.dart' as http;
-import '../../core/app_config.dart';
 import '../../core/app_translations.dart';
+import '../../core/auth_http.dart';
 import '../../core/offline_sync_engine.dart';
 import '../shared/manara_widgets.dart';
 
@@ -14,6 +13,7 @@ class QuranTab extends StatefulWidget {
   final TextEditingController studentController;
   final TextEditingController surahController;
   final VoidCallback onSave;
+  final int reloadTick;
 
   const QuranTab({
     super.key,
@@ -23,6 +23,7 @@ class QuranTab extends StatefulWidget {
     required this.studentController,
     required this.surahController,
     required this.onSave,
+    this.reloadTick = 0,
   });
 
   @override
@@ -88,12 +89,19 @@ class _QuranTabState extends State<QuranTab> {
   List<String> _toolsMissing = [];
 
   String _t(String key) => AppTranslations.get(key, widget.locale);
-  String get _token => (widget.session['accessToken'] ?? '').toString();
 
   @override
   void initState() {
     super.initState();
     _loadSchools();
+  }
+
+  @override
+  void didUpdateWidget(covariant QuranTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reloadTick != oldWidget.reloadTick) {
+      _loadSchools();
+    }
   }
 
   @override
@@ -133,12 +141,7 @@ class _QuranTabState extends State<QuranTab> {
     final box = Hive.box(OfflineSyncEngine.cacheBoxName);
 
     try {
-      final res = await http
-          .get(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/quran/schools'),
-            headers: {'Authorization': 'Bearer $_token'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final res = await ManaraAuthHttp.get('/api/quran/schools');
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final raw = (data['schools'] as List?) ?? [];
@@ -277,14 +280,9 @@ class _QuranTabState extends State<QuranTab> {
 
     bool synced = false;
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/quran/schools');
-      final headers = {
-        'Authorization': 'Bearer $_token',
-        'Content-Type': 'application/json',
-      };
       final res = isEdit
-          ? await http.patch(uri, headers: headers, body: jsonEncode(payload)).timeout(const Duration(seconds: 12))
-          : await http.post(uri, headers: headers, body: jsonEncode(payload)).timeout(const Duration(seconds: 12));
+          ? await ManaraAuthHttp.patch('/api/quran/schools', payload)
+          : await ManaraAuthHttp.post('/api/quran/schools', payload);
       if (res.statusCode == 200 || res.statusCode == 201) {
         synced = true;
       }
@@ -346,12 +344,9 @@ class _QuranTabState extends State<QuranTab> {
     if (confirmed != true) return;
 
     try {
-      final res = await http
-          .delete(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/quran/schools?id=${Uri.encodeComponent(id)}'),
-            headers: {'Authorization': 'Bearer $_token'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final res = await ManaraAuthHttp.delete(
+        '/api/quran/schools?id=${Uri.encodeComponent(id)}',
+      );
       if (res.statusCode == 200) {
         await _loadSchools();
         _snack(_t('deletedSuccess'), ManaraColors.emerald);

@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:http/http.dart' as http;
-import '../../core/app_config.dart';
 import '../../core/app_translations.dart';
+import '../../core/auth_http.dart';
 import '../../core/offline_sync_engine.dart';
 import '../shared/manara_widgets.dart';
 
@@ -329,18 +328,9 @@ class _Bilan2026ScreenState extends State<Bilan2026Screen> {
   Future<void> _loadBilan() async {
     setState(() => _loading = true);
     final box = Hive.box(OfflineSyncEngine.cacheBoxName);
-    final token = widget.session['accessToken']?.toString() ?? '';
 
     try {
-      final res = await http
-          .get(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/bilan-2026'),
-            headers: {
-              'Authorization': 'Bearer $token',
-              'Content-Type': 'application/json',
-            },
-          )
-          .timeout(const Duration(seconds: 12));
+      final res = await ManaraAuthHttp.get('/api/bilan-2026');
 
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -438,14 +428,10 @@ class _Bilan2026ScreenState extends State<Bilan2026Screen> {
   }
 
   Future<void> _deleteFiche(String id) async {
-    final token = widget.session['accessToken']?.toString() ?? '';
     try {
-      final res = await http
-          .delete(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/bilan-2026?id=${Uri.encodeComponent(id)}'),
-            headers: {'Authorization': 'Bearer $token'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final res = await ManaraAuthHttp.delete(
+        '/api/bilan-2026?id=${Uri.encodeComponent(id)}',
+      );
       if (res.statusCode == 200) {
         await _loadBilan();
         return;
@@ -509,21 +495,11 @@ class _Bilan2026ScreenState extends State<Bilan2026Screen> {
       payload['id'] = _editingId;
     }
 
-    final token = widget.session['accessToken']?.toString() ?? '';
     final box = Hive.box(OfflineSyncEngine.cacheBoxName);
     bool synced = false;
 
     try {
-      final res = await http
-          .post(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/bilan-2026'),
-            headers: {
-              'Authorization': 'Bearer $token',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(payload),
-          )
-          .timeout(const Duration(seconds: 12));
+      final res = await ManaraAuthHttp.post('/api/bilan-2026', payload);
       if (res.statusCode == 200 || res.statusCode == 201) {
         synced = true;
       }

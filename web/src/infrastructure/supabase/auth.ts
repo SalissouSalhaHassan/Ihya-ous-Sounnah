@@ -142,6 +142,7 @@ export async function resolveOrganizationId(
   const { data: org } = await context.supabase
     .from("organizations")
     .select("id")
+    .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
   return org?.id ?? null;

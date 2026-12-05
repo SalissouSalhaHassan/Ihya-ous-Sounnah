@@ -87,20 +87,26 @@ class OfflineSyncEngine {
   /// حفظ جلسة الموظف محلياً للعمل أوفلاين وأونلاين
   static Future<void> saveSession({
     required String accessToken,
+    String? refreshToken,
+    int? expiresAt,
     required String userId,
     required String email,
     required String role,
     String? organizationId,
     String? fullName,
+    String? village,
   }) async {
     final box = Hive.box(sessionBoxName);
     await box.put('session', {
       'accessToken': accessToken,
+      'refreshToken': refreshToken ?? '',
+      'expiresAt': expiresAt,
       'userId': userId,
       'email': email,
       'role': role,
       'organizationId': organizationId,
       'fullName': fullName ?? '',
+      'village': village ?? '',
     });
   }
 

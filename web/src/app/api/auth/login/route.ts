@@ -25,12 +25,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       status: "SUCCESS",
       accessToken: data.session?.access_token || null,
+      refreshToken: data.session?.refresh_token || null,
+      expiresAt: data.session?.expires_at || null,
       user: {
         id: data.user?.id,
         email: data.user?.email,
         fullName: (data.user?.user_metadata?.full_name as string) || "",
         role: (data.user?.app_metadata?.role as string) || "VIEWER",
         organizationId: (data.user?.app_metadata?.organization_id as string) || null,
+        village: (data.user?.app_metadata?.village as string) || null,
       },
     });
   } catch (err) {

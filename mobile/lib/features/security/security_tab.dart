@@ -2,10 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import '../../core/app_config.dart';
 import '../../core/app_translations.dart';
+import '../../core/auth_http.dart';
 import '../../core/offline_sync_engine.dart';
 import '../shared/manara_widgets.dart';
 
@@ -15,6 +14,8 @@ class SecurityTab extends StatefulWidget {
   final Widget syncBanner;
   final TextEditingController plateController;
   final VoidCallback onSave;
+  final int reloadTick;
+  final VoidCallback? onSessionExpired;
 
   const SecurityTab({
     super.key,
@@ -23,6 +24,8 @@ class SecurityTab extends StatefulWidget {
     required this.syncBanner,
     required this.plateController,
     required this.onSave,
+    this.reloadTick = 0,
+    this.onSessionExpired,
   });
 
   @override
@@ -39,6 +42,8 @@ class _SecurityTabState extends State<SecurityTab> {
   bool _loading = true;
   bool _submitting = false;
   bool _isAdmin = false;
+  bool _sessionExpired = false;
+  String? _syncError;
   String? _userVillage;
   String _searchQuery = '';
   String _scopeFilter = 'ALL';
@@ -65,13 +70,20 @@ class _SecurityTabState extends State<SecurityTab> {
   String _status = 'ACTIVE';
 
   String _t(String key) => AppTranslations.get(key, widget.locale);
-  String get _token => (widget.session['accessToken'] ?? '').toString();
 
   @override
   void initState() {
     super.initState();
     _isAdmin = (widget.session['role']?.toString().toUpperCase() ?? '') == 'ADMIN';
     _loadOfficers();
+  }
+
+  @override
+  void didUpdateWidget(covariant SecurityTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reloadTick != oldWidget.reloadTick) {
+      _loadOfficers();
+    }
   }
 
   @override
@@ -93,16 +105,15 @@ class _SecurityTabState extends State<SecurityTab> {
   }
 
   Future<void> _loadOfficers() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _syncError = null;
+      _sessionExpired = false;
+    });
     final box = Hive.box(OfflineSyncEngine.cacheBoxName);
 
     try {
-      final res = await http
-          .get(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/security/officers'),
-            headers: {'Authorization': 'Bearer $_token'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final res = await ManaraAuthHttp.get('/api/security/officers');
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final raw = (data['officers'] as List?) ?? [];
@@ -114,15 +125,22 @@ class _SecurityTabState extends State<SecurityTab> {
             _userVillage = data['village']?.toString();
             _officers = parsed;
             _loading = false;
+            _sessionExpired = false;
+            _syncError = null;
             if (!_isAdmin && _userVillage != null && _userVillage!.isNotEmpty) {
               _villageCtrl.text = _userVillage!;
             }
           });
         }
         return;
+      } else if (res.statusCode == 401) {
+        _sessionExpired = true;
+        _syncError = _t('sessionExpired');
+      } else {
+        _syncError = 'HTTP ${res.statusCode}';
       }
     } catch (_) {
-      // Fallback to cache
+      _syncError = _t('syncFailed');
     }
 
     final cached = (box.get(_cacheKey) as List?) ?? [];
@@ -278,20 +296,30 @@ class _SecurityTabState extends State<SecurityTab> {
     if (isEdit) payload['id'] = _editingId;
 
     bool synced = false;
+    bool expired = false;
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/security/officers');
-      final headers = {
-        'Authorization': 'Bearer $_token',
-        'Content-Type': 'application/json',
-      };
       final res = isEdit
-          ? await http.patch(uri, headers: headers, body: jsonEncode(payload)).timeout(const Duration(seconds: 12))
-          : await http.post(uri, headers: headers, body: jsonEncode(payload)).timeout(const Duration(seconds: 12));
+          ? await ManaraAuthHttp.patch('/api/security/officers', payload)
+          : await ManaraAuthHttp.post('/api/security/officers', payload);
       if (res.statusCode == 200 || res.statusCode == 201) {
         synced = true;
+      } else if (res.statusCode == 401) {
+        expired = true;
       }
     } catch (_) {
       synced = false;
+    }
+
+    if (expired) {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _sessionExpired = true;
+        });
+        _snack(_t('sessionExpired'), const Color(0xFFDC2626));
+        widget.onSessionExpired?.call();
+      }
+      return;
     }
 
     if (!synced) {
@@ -352,15 +380,16 @@ class _SecurityTabState extends State<SecurityTab> {
     if (confirmed != true) return;
 
     try {
-      final res = await http
-          .delete(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/security/officers?id=${Uri.encodeComponent(id)}'),
-            headers: {'Authorization': 'Bearer $_token'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final res = await ManaraAuthHttp.delete(
+        '/api/security/officers?id=${Uri.encodeComponent(id)}',
+      );
       if (res.statusCode == 200) {
         await _loadOfficers();
         _snack(_t('deletedSuccess'), ManaraColors.emerald);
+        return;
+      } else if (res.statusCode == 401) {
+        _snack(_t('sessionExpired'), const Color(0xFFDC2626));
+        widget.onSessionExpired?.call();
         return;
       }
     } catch (_) {
@@ -730,9 +759,9 @@ ${notes.isNotEmpty ? "${_t('notesLabel')}: $notes" : ""}
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
-          // City & Village Permissions Scope Banner
+          // City & Village Permissions Scope Banner + Refresh Action
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
             decoration: BoxDecoration(
               color: ManaraColors.emerald.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
@@ -758,9 +787,70 @@ ${notes.isNotEmpty ? "${_t('notesLabel')}: $notes" : ""}
                     ),
                   ),
                 ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Refresh',
+                  onPressed: _loadOfficers,
+                  icon: const Icon(Icons.refresh_rounded, size: 19, color: ManaraColors.emeraldBright),
+                ),
               ],
             ),
           ),
+          if (_sessionExpired || _syncError != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: (_sessionExpired ? const Color(0xFFF43F5E) : const Color(0xFFF59E0B))
+                    .withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: (_sessionExpired ? const Color(0xFFF43F5E) : const Color(0xFFF59E0B))
+                      .withValues(alpha: 0.45),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _sessionExpired ? Icons.lock_clock_rounded : Icons.cloud_off_rounded,
+                    size: 18,
+                    color: _sessionExpired ? const Color(0xFFFDA4AF) : const Color(0xFFFCD34D),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _sessionExpired ? _t('sessionExpired') : (_syncError ?? ''),
+                      style: TextStyle(
+                        color: _sessionExpired ? const Color(0xFFFDA4AF) : const Color(0xFFFCD34D),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: _sessionExpired
+                          ? const Color(0xFFE11D48)
+                          : const Color(0xFFD97706),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: _sessionExpired
+                        ? () => widget.onSessionExpired?.call()
+                        : _loadOfficers,
+                    child: Text(
+                      _sessionExpired ? _t('signIn') : _t('syncNow'),
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
 
           // Search + Add Button Row

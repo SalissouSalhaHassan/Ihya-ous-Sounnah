@@ -78,7 +78,6 @@ export async function GET(req: NextRequest) {
   const isAdmin = role === "ADMIN";
 
   try {
-    const orgId = organizationId || (await resolveOrganizationId(auth.context));
     let query = supabase
       .from("sync_outbox_queue")
       .select("id, payload, processed_at")
@@ -86,8 +85,8 @@ export async function GET(req: NextRequest) {
       .order("processed_at", { ascending: false })
       .limit(400);
 
-    if (orgId) {
-      query = query.eq("organization_id", orgId);
+    if (organizationId) {
+      query = query.eq("organization_id", organizationId);
     }
 
     const { data, error } = await query;
@@ -113,12 +112,15 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({
-      isAdmin,
-      role,
-      village: village || null,
-      officers,
-    });
+    return NextResponse.json(
+      {
+        isAdmin,
+        role,
+        village: village || null,
+        officers,
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 });
   }
