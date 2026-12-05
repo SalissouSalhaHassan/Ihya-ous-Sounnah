@@ -466,6 +466,8 @@ export default function Commissions2026Page() {
     "portrait" | "landscape"
   >("portrait");
   const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [cloudSynced, setCloudSynced] = useState(false);
 
   const handlePrintWithOrientation = (mode: "portrait" | "landscape") => {
     setPrintOrientation(mode);
@@ -474,8 +476,9 @@ export default function Commissions2026Page() {
 
   const persistVillageToCloud = useCallback(async (dir: VillageDirectory) => {
     setSyncing(true);
+    setSyncError(null);
     try {
-      await fetch("/api/commissions", {
+      const res = await fetch("/api/commissions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -484,8 +487,16 @@ export default function Commissions2026Page() {
           commissions: dir.commissions,
         }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setSyncError(err.error || `HTTP ${res.status}`);
+        setCloudSynced(false);
+      } else {
+        setCloudSynced(true);
+      }
     } catch {
-      // Keep localStorage copy if offline
+      setSyncError("تعذر الاتصال بالسيرفر لحفظ اللجان");
+      setCloudSynced(false);
     } finally {
       setSyncing(false);
     }
@@ -493,6 +504,7 @@ export default function Commissions2026Page() {
 
   const loadCommissionsFromServer = useCallback(async () => {
     setSyncing(true);
+    setSyncError(null);
     let localDirs: VillageDirectory[] = [];
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -521,18 +533,20 @@ export default function Commissions2026Page() {
           : [];
 
         if (serverDirs.length > 0) {
-          // One-time migration of any custom local villages (e.g. created before cloud sync)
-          let merged = [...serverDirs];
+          // One-time migration of any custom local villages OR extra local members in Maradi
+          const merged = [...serverDirs];
           const alreadyMigrated = localStorage.getItem(CLOUD_MIGRATED_KEY) === "1";
           if (!alreadyMigrated && localDirs.length > 0) {
-            const existingNames = new Set(
-              merged.map((d) => d.villageName.toLowerCase().trim())
+            const byName = new Map(
+              merged.map((d) => [d.villageName.toLowerCase().trim(), d])
             );
             for (const ld of localDirs) {
               const key = ld.villageName.toLowerCase().trim();
-              if (ld.id !== "maradi-cr" && key && !existingNames.has(key)) {
+              if (!key) continue;
+              const existing = byName.get(key);
+              if (!existing) {
                 merged.push(ld);
-                existingNames.add(key);
+                byName.set(key, ld);
                 await fetch("/api/commissions", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
@@ -542,6 +556,38 @@ export default function Commissions2026Page() {
                     commissions: ld.commissions,
                   }),
                 }).catch(() => {});
+              } else {
+                // Merge any extra local members missing from server
+                let changed = false;
+                for (const lc of ld.commissions) {
+                  const sc = existing.commissions.find((c) => c.id === lc.id);
+                  if (!sc) continue;
+                  const existingNames = new Set(
+                    sc.members.map((m) => m.name.toLowerCase().trim())
+                  );
+                  for (const lm of lc.members) {
+                    const mKey = lm.name.toLowerCase().trim();
+                    if (mKey && !existingNames.has(mKey)) {
+                      sc.members.push({
+                        ...lm,
+                        num: String(sc.members.length + 1).padStart(2, "0"),
+                      });
+                      existingNames.add(mKey);
+                      changed = true;
+                    }
+                  }
+                }
+                if (changed) {
+                  await fetch("/api/commissions", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      villageKey: existing.id,
+                      villageName: existing.villageName,
+                      commissions: existing.commissions,
+                    }),
+                  }).catch(() => {});
+                }
               }
             }
             localStorage.setItem(CLOUD_MIGRATED_KEY, "1");
@@ -549,6 +595,7 @@ export default function Commissions2026Page() {
 
           setDirectories(merged);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+          setCloudSynced(true);
           setSyncing(false);
           return;
         }
@@ -569,11 +616,17 @@ export default function Commissions2026Page() {
         localStorage.setItem(CLOUD_MIGRATED_KEY, "1");
         setDirectories(seedSource);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(seedSource));
+        setCloudSynced(true);
         setSyncing(false);
         return;
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setSyncError(err.error || `HTTP ${res.status}`);
+        setCloudSynced(false);
       }
     } catch {
-      // Fallback to localStorage below
+      setSyncError("تعذر الاتصال بالسيرفر (عرض النسخة المحلية)");
+      setCloudSynced(false);
     }
 
     if (localDirs.length > 0) {
@@ -833,6 +886,15 @@ export default function Commissions2026Page() {
               <h1 className="text-xl sm:text-2xl font-black text-white">{dict.title}</h1>
               <p className="text-xs text-slate-400 mt-0.5">{dict.subtitle}</p>
               <p className="text-xs text-emerald-400 font-bold mt-1">{dict.presidentCR}</p>
+              {syncError ? (
+                <p className="text-[11px] text-rose-400 font-bold mt-1">
+                  ⚠ {syncError}
+                </p>
+              ) : cloudSynced ? (
+                <p className="text-[11px] text-teal-400 font-bold mt-1">
+                  ☁ تمت المزامنة مع السيرفر (الويب والجوال)
+                </p>
+              ) : null}
             </div>
           </div>
 

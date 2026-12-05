@@ -81,6 +81,7 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
   bool _loading = true;
   bool _syncing = false;
   bool _isAdmin = false;
+  String? _syncError;
   String? _userVillage;
   String _selectedVillage = _defaultVillage;
   String _selectedCommission = 'restauration';
@@ -310,8 +311,14 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
   Future<bool> _syncVillageToServer(String villageName, {bool silent = false}) async {
     final commMap = _villagesData[villageName];
     if (commMap == null) return false;
-    if (mounted) setState(() => _syncing = true);
+    if (mounted) {
+      setState(() {
+        _syncing = true;
+        _syncError = null;
+      });
+    }
     bool synced = false;
+    String? errMsg;
     try {
       final res = await ManaraAuthHttp.post(
         '/api/commissions',
@@ -324,16 +331,26 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
           final vKey = (decoded['directory']['villageKey'] ?? '').toString();
           if (vKey.isNotEmpty) _villageKeys[villageName] = vKey;
         }
+      } else if (res.statusCode == 401) {
+        errMsg = _t('sessionExpired');
+      } else {
+        errMsg = 'HTTP ${res.statusCode}';
       }
     } catch (_) {
       synced = false;
+      errMsg = _t('syncFailed');
     } finally {
-      if (mounted) setState(() => _syncing = false);
+      if (mounted) {
+        setState(() {
+          _syncing = false;
+          _syncError = errMsg;
+        });
+      }
     }
 
     if (!silent) {
       _snack(
-        synced ? _t('savedOnline') : _t('savedOfflinePending'),
+        synced ? _t('savedOnline') : (errMsg ?? _t('savedOfflinePending')),
         synced ? ManaraColors.emerald : const Color(0xFFD97706),
       );
     }
@@ -341,7 +358,10 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
   }
 
   Future<void> _initData() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _syncError = null;
+    });
     final box = Hive.box(OfflineSyncEngine.cacheBoxName);
     final raw = box.get(_cacheKey);
 
@@ -471,9 +491,13 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
           await box.put(_cloudMigratedKey, true);
           await box.put(_cacheKey, localLoaded);
         }
+      } else if (res.statusCode == 401) {
+        _syncError = _t('sessionExpired');
+      } else {
+        _syncError = 'HTTP ${res.statusCode}';
       }
     } catch (_) {
-      // Offline fallback: keep localLoaded safely
+      _syncError = _t('syncFailed');
     }
 
     // Ensure official Maradi roster is never empty if offline before first seed
@@ -799,6 +823,38 @@ class _Commissions2026ScreenState extends State<Commissions2026Screen> {
             ? const Center(child: CircularProgressIndicator(color: ManaraColors.emerald))
             : Column(
                 children: [
+                  if (_syncError != null)
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.cloud_off_rounded, size: 17, color: Color(0xFFFCD34D)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _syncError!,
+                              style: const TextStyle(
+                                color: Color(0xFFFCD34D),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _initData,
+                            child: Text(_t('syncNow'), style: const TextStyle(fontSize: 11)),
+                          ),
+                        ],
+                      ),
+                    ),
                   _buildVillageSelector(),
                   _buildCommissionSelector(),
                   Container(

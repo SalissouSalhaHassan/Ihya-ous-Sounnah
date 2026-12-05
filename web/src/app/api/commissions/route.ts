@@ -132,8 +132,8 @@ export async function GET(req: NextRequest) {
       .from("sync_outbox_queue")
       .select("id, payload, processed_at")
       .eq("entity_type", "COMMISSION_VILLAGE")
-      .order("processed_at", { ascending: true })
-      .limit(300);
+      .order("processed_at", { ascending: false })
+      .limit(500);
 
     if (organizationId) {
       query = query.eq("organization_id", organizationId);
@@ -157,15 +157,16 @@ export async function GET(req: NextRequest) {
       if (!matchesVillageScope(villageName, isAdmin, village)) {
         continue;
       }
-      const villageKey =
-        cleanString(payload.villageKey, 120) || slugifyVillage(villageName);
-      byKey.set(villageKey, {
-        id: row.id,
-        villageKey,
-        villageName,
-        commissions: normalizeCommissionsMap(payload.commissions),
-        updatedAt: row.processed_at,
-      });
+      const villageKey = slugifyVillage(villageName);
+      if (!byKey.has(villageKey)) {
+        byKey.set(villageKey, {
+          id: row.id,
+          villageKey,
+          villageName,
+          commissions: normalizeCommissionsMap(payload.commissions),
+          updatedAt: row.processed_at,
+        });
+      }
     }
 
     // Put Maradi HQ first if present
@@ -219,8 +220,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const villageKey =
-      cleanString(parsed.data.villageKey, 120) || slugifyVillage(effectiveVillageName);
+    const villageKey = slugifyVillage(effectiveVillageName);
     const commissions = normalizeCommissionsMap(parsed.data.commissions);
 
     const orgId = organizationId || (await resolveOrganizationId(auth.context));
@@ -241,7 +241,9 @@ export async function POST(req: NextRequest) {
     let findQuery = supabase
       .from("sync_outbox_queue")
       .select("id, payload")
-      .eq("entity_type", "COMMISSION_VILLAGE");
+      .eq("entity_type", "COMMISSION_VILLAGE")
+      .order("processed_at", { ascending: false })
+      .limit(200);
     if (organizationId) {
       findQuery = findQuery.eq("organization_id", organizationId);
     }
@@ -251,11 +253,11 @@ export async function POST(req: NextRequest) {
     for (const row of existingRows || []) {
       try {
         const p = JSON.parse(row.payload) as Record<string, unknown>;
-        const pKey = String(p.villageKey || slugifyVillage(String(p.villageName || "")));
-        const pName = String(p.villageName || "").toLowerCase().trim();
+        const pName = String(p.villageName || "");
+        const pKey = slugifyVillage(pName);
         if (
           pKey === villageKey ||
-          pName === effectiveVillageName.toLowerCase().trim()
+          pName.toLowerCase().trim() === effectiveVillageName.toLowerCase().trim()
         ) {
           matchingRowId = row.id;
           break;
@@ -266,7 +268,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (matchingRowId) {
-      const { data: updated, error } = await supabase
+      const { data: updated, error: updateErr } = await supabase
         .from("sync_outbox_queue")
         .update({
           payload: JSON.stringify(payloadObj),
@@ -274,17 +276,19 @@ export async function POST(req: NextRequest) {
         })
         .eq("id", matchingRowId)
         .select("id, processed_at")
-        .single();
+        .maybeSingle();
 
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      return NextResponse.json({
-        status: "UPDATED",
-        directory: {
-          id: updated.id,
-          ...payloadObj,
-          updatedAt: updated.processed_at,
-        },
-      });
+      if (!updateErr && updated) {
+        return NextResponse.json({
+          status: "UPDATED",
+          directory: {
+            id: updated.id,
+            ...payloadObj,
+            updatedAt: updated.processed_at,
+          },
+        });
+      }
+      // Fallback: if RLS blocks UPDATE on sync_outbox_queue, insert a newer versioned row
     }
 
     const entityUuid = randomUUID();
@@ -297,8 +301,9 @@ export async function POST(req: NextRequest) {
         entity_id: entityUuid,
         action: "INSERT",
         payload: JSON.stringify(payloadObj),
-        idempotency_key: `COMM-${villageKey}-${entityUuid.slice(0, 8)}`,
+        idempotency_key: `COMM-${villageKey.slice(0, 80)}-${entityUuid.slice(0, 8)}`,
         status: "PROCESSED",
+        processed_at: new Date().toISOString(),
       })
       .select("id, processed_at")
       .single();
