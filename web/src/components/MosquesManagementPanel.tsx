@@ -14,6 +14,7 @@ import {
   Clock,
   Phone,
   Trash2,
+  Pencil,
   ExternalLink,
   Calendar,
   Search,
@@ -29,6 +30,7 @@ export interface EnhancedMosqueItem {
   name: string;
   type: string;
   city?: string;
+  rawCity?: string;
   village?: string;
   capacity?: number;
   has_water_well?: boolean;
@@ -230,9 +232,13 @@ const PANEL_DICT: Record<
 export default function MosquesManagementPanel({
   mosques,
   onOpenAddModal,
+  onEditMosque,
+  onDeleteMosque,
 }: {
   mosques: EnhancedMosqueItem[];
   onOpenAddModal: () => void;
+  onEditMosque: (mosque: EnhancedMosqueItem) => void;
+  onDeleteMosque: (mosque: EnhancedMosqueItem) => void;
 }) {
   const { currentLocale, t } = useLocale();
   const d = PANEL_DICT[currentLocale] || PANEL_DICT.ar;
@@ -252,14 +258,16 @@ export default function MosquesManagementPanel({
     });
   }, []);
 
-  // Add Guard Form
+  // Add/Edit Guard Form
+  const [editingGuardId, setEditingGuardId] = useState<string | null>(null);
   const [guardMosqueId, setGuardMosqueId] = useState("");
   const [guardName, setGuardName] = useState("");
   const [guardPhone, setGuardPhone] = useState("");
   const [guardShift, setGuardShift] = useState<"DAY_SHIFT" | "NIGHT_SHIFT">("DAY_SHIFT");
   const [savingGuard, setSavingGuard] = useState(false);
 
-  // Add Lesson Form
+  // Add/Edit Lesson Form
+  const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
   const [lessonMosqueId, setLessonMosqueId] = useState("");
   const [lessonTitle, setLessonTitle] = useState("");
   const [lessonTeacher, setLessonTeacher] = useState("");
@@ -298,10 +306,12 @@ export default function MosquesManagementPanel({
     if (!guardName.trim()) return;
     setSavingGuard(true);
     try {
+      const isEdit = Boolean(editingGuardId);
       const res = await fetch("/api/mosques/extras", {
-        method: "POST",
+        method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(isEdit ? { id: editingGuardId } : {}),
           kind: "GUARD",
           mosqueId: guardMosqueId || mosques[0]?.id,
           fullName: guardName.trim(),
@@ -310,6 +320,7 @@ export default function MosquesManagementPanel({
         }),
       });
       if (res.ok) {
+        setEditingGuardId(null);
         setGuardName("");
         setGuardPhone("");
         await fetchExtras();
@@ -317,6 +328,14 @@ export default function MosquesManagementPanel({
     } finally {
       setSavingGuard(false);
     }
+  };
+
+  const handleEditGuard = (g: GuardItem) => {
+    setEditingGuardId(g.id);
+    setGuardMosqueId(g.mosque_id || mosques[0]?.id || "");
+    setGuardName(g.full_name || "");
+    setGuardPhone(g.phone || "");
+    setGuardShift(g.status === "NIGHT_SHIFT" ? "NIGHT_SHIFT" : "DAY_SHIFT");
   };
 
   const handleMarkAttendance = async (
@@ -347,12 +366,28 @@ export default function MosquesManagementPanel({
   };
 
   const handleDeleteExtra = async (kind: "GUARD" | "LESSON", id: string) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        currentLocale === "ar"
+          ? "هل أنت متأكد من الحذف النهائي؟"
+          : currentLocale === "fr"
+            ? "Confirmer la suppression définitive ?"
+            : "Tabbatar da gogewa?"
+      )
+    ) {
+      return;
+    }
     try {
       const res = await fetch(
         `/api/mosques/extras?kind=${kind}&id=${encodeURIComponent(id)}`,
         { method: "DELETE" }
       );
-      if (res.ok) await fetchExtras();
+      if (res.ok) {
+        if (kind === "GUARD" && editingGuardId === id) setEditingGuardId(null);
+        if (kind === "LESSON" && editingLessonId === id) setEditingLessonId(null);
+        await fetchExtras();
+      }
     } catch {
       // ignore
     }
@@ -363,10 +398,12 @@ export default function MosquesManagementPanel({
     if (!lessonTitle.trim() || !lessonBook.trim()) return;
     setSavingLesson(true);
     try {
+      const isEdit = Boolean(editingLessonId);
       const res = await fetch("/api/mosques/extras", {
-        method: "POST",
+        method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(isEdit ? { id: editingLessonId } : {}),
           kind: "LESSON",
           mosqueId: lessonMosqueId || mosques[0]?.id,
           title: lessonTitle.trim(),
@@ -377,6 +414,7 @@ export default function MosquesManagementPanel({
         }),
       });
       if (res.ok) {
+        setEditingLessonId(null);
         setLessonTitle("");
         setLessonTeacher("");
         setLessonBook("");
@@ -387,6 +425,16 @@ export default function MosquesManagementPanel({
     } finally {
       setSavingLesson(false);
     }
+  };
+
+  const handleEditLesson = (l: LessonItem) => {
+    setEditingLessonId(l.id);
+    setLessonMosqueId(l.mosqueId || mosques[0]?.id || "");
+    setLessonTitle(l.title || "");
+    setLessonTeacher(l.teacherName || "");
+    setLessonBook(l.subjectBook || "");
+    setLessonSchedule(l.schedule || "");
+    setLessonNotes(l.notes || "");
   };
 
   const getGuardStatusForDate = (guardId: string) => {
@@ -605,6 +653,38 @@ export default function MosquesManagementPanel({
                         </a>
                       )}
                     </div>
+
+                    {/* Edit & Delete Actions */}
+                    <div className="pt-3 mt-3 border-t border-slate-800/80 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onEditMosque(mosque)}
+                        className="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/25 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>
+                          {currentLocale === "ar"
+                            ? "تعديل"
+                            : currentLocale === "fr"
+                              ? "Modifier"
+                              : "Gyara"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteMosque(mosque)}
+                        className="py-2 px-3 rounded-xl bg-rose-950/40 hover:bg-rose-500/25 text-rose-400 border border-rose-500/25 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>
+                          {currentLocale === "ar"
+                            ? "حذف"
+                            : currentLocale === "fr"
+                              ? "Supprimer"
+                              : "Goge"}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -683,14 +763,31 @@ export default function MosquesManagementPanel({
                 <option value="NIGHT_SHIFT">{d.nightShift}</option>
               </select>
             </div>
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+              {editingGuardId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingGuardId(null);
+                    setGuardName("");
+                    setGuardPhone("");
+                  }}
+                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl transition cursor-pointer"
+                >
+                  {currentLocale === "ar" ? "إلغاء التعديل" : "Annuler"}
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={savingGuard}
                 className="px-5 py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs rounded-xl transition cursor-pointer flex items-center gap-2"
               >
-                <Plus className="w-4 h-4" />
-                {d.addGuardBtn}
+                {editingGuardId ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {editingGuardId
+                  ? currentLocale === "ar"
+                    ? "حفظ التعديل"
+                    : "Mettre à jour"
+                  : d.addGuardBtn}
               </button>
             </div>
           </form>
@@ -742,13 +839,22 @@ export default function MosquesManagementPanel({
                             )}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteExtra("GUARD", g.id)}
-                          className="p-1.5 text-slate-500 hover:text-rose-400 transition cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleEditGuard(g)}
+                            className="p-1.5 text-slate-400 hover:text-sky-400 transition cursor-pointer"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteExtra("GUARD", g.id)}
+                            className="p-1.5 text-slate-500 hover:text-rose-400 transition cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-3 gap-2">
@@ -906,14 +1012,34 @@ export default function MosquesManagementPanel({
                 className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white"
               />
             </div>
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+              {editingLessonId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingLessonId(null);
+                    setLessonTitle("");
+                    setLessonTeacher("");
+                    setLessonBook("");
+                    setLessonSchedule("");
+                    setLessonNotes("");
+                  }}
+                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl transition cursor-pointer"
+                >
+                  {currentLocale === "ar" ? "إلغاء التعديل" : "Annuler"}
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={savingLesson}
                 className="px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl transition cursor-pointer flex items-center gap-2"
               >
-                <Plus className="w-4 h-4" />
-                {d.addLessonBtn}
+                {editingLessonId ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {editingLessonId
+                  ? currentLocale === "ar"
+                    ? "حفظ التعديل"
+                    : "Mettre à jour"
+                  : d.addLessonBtn}
               </button>
             </div>
           </form>
@@ -951,13 +1077,22 @@ export default function MosquesManagementPanel({
                       <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
                         {lesson.mosqueName || "—"}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteExtra("LESSON", lesson.id)}
-                        className="p-1 text-slate-500 hover:text-rose-400 transition cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleEditLesson(lesson)}
+                          className="p-1 text-slate-400 hover:text-amber-400 transition cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteExtra("LESSON", lesson.id)}
+                          className="p-1 text-slate-500 hover:text-rose-400 transition cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                     <h4 className="font-black text-white text-base">{lesson.title}</h4>
                     <div className="bg-amber-950/35 border border-amber-800/40 rounded-xl p-3">

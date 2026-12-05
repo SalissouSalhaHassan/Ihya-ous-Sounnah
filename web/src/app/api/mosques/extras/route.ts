@@ -290,6 +290,101 @@ export async function POST(req: NextRequest) {
   }
 }
 
+// تعديل بيانات حارس أمن أو مجلس علم
+export async function PATCH(req: NextRequest) {
+  const auth = await requireAuth(["ADMIN", "INSPECTOR", "IMAM", "SCHOLAR"], req);
+  if (!auth.ok) return auth.response;
+
+  const { supabase } = auth.context;
+
+  try {
+    const parsed = await parseJsonBody<Record<string, unknown>>(req);
+    if (!parsed.ok) return parsed.response;
+
+    const kind = String(parsed.data.kind || "").toUpperCase();
+    const id = cleanString(parsed.data.id, 100);
+    if (!id || !UUID_REGEX.test(id)) {
+      return NextResponse.json({ error: "المعرف غير صالح" }, { status: 400 });
+    }
+
+    if (kind === "GUARD") {
+      const fullName = cleanString(parsed.data.fullName, 255);
+      if (!fullName) {
+        return NextResponse.json({ error: "اسم الحارس مطلوب" }, { status: 400 });
+      }
+      const updateObj: Record<string, unknown> = {
+        full_name: fullName,
+        phone: cleanString(parsed.data.phone, 50),
+        status: cleanString(parsed.data.shift, 50) || "DAY_SHIFT",
+        updated_at: new Date().toISOString(),
+      };
+      const mId = cleanString(parsed.data.mosqueId, 100);
+      if (mId && UUID_REGEX.test(mId)) {
+        updateObj.mosque_id = mId;
+      }
+
+      const { data: guard, error } = await supabase
+        .from("mosque_staff")
+        .update(updateObj)
+        .eq("id", id)
+        .select("id, mosque_id, full_name, role, phone, status, mosques(name, city)")
+        .single();
+
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ status: "UPDATED", guard });
+    }
+
+    if (kind === "LESSON") {
+      const title = cleanString(parsed.data.title, 255);
+      const subjectBook = cleanString(parsed.data.subjectBook, 255);
+      if (!title || !subjectBook) {
+        return NextResponse.json(
+          { error: "عنوان المجلس والكتاب أو المادة العلمية مطلوبان" },
+          { status: 400 }
+        );
+      }
+
+      let mosqueName = cleanString(parsed.data.mosqueName, 255) || "";
+      const mId = cleanString(parsed.data.mosqueId, 100);
+      if (mId && UUID_REGEX.test(mId)) {
+        const { data: mRow } = await supabase
+          .from("mosques")
+          .select("id, name")
+          .eq("id", mId)
+          .maybeSingle();
+        if (mRow?.name) mosqueName = mRow.name;
+      }
+
+      const payloadObj = {
+        mosqueId: mId || "",
+        mosqueName,
+        title,
+        teacherName: cleanString(parsed.data.teacherName, 255) || "الشيخ المدرّس",
+        subjectBook,
+        schedule: cleanString(parsed.data.schedule, 150) || "",
+        targetGroup: cleanString(parsed.data.targetGroup, 100) || "",
+        notes: cleanString(parsed.data.notes, 400) || "",
+      };
+
+      const { error } = await supabase
+        .from("sync_outbox_queue")
+        .update({
+          ...(mId && UUID_REGEX.test(mId) ? { entity_id: mId } : {}),
+          payload: JSON.stringify(payloadObj),
+          processed_at: new Date().toISOString(),
+        })
+        .eq("id", id);
+
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ status: "UPDATED", lesson: { id, ...payloadObj } });
+    }
+
+    return NextResponse.json({ error: "نوع التعديل غير مدعوم" }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json({ error: String(err) }, { status: 500 });
+  }
+}
+
 export async function DELETE(req: NextRequest) {
   const auth = await requireAuth(["ADMIN", "INSPECTOR", "IMAM"], req);
   if (!auth.ok) return auth.response;

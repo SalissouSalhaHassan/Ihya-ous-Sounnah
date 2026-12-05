@@ -113,8 +113,9 @@ export default function HomePage() {
     };
   }, []);
 
-  // نافذة تسجيل مسجد جديد
+  // نافذة تسجيل / تعديل مسجد
   const [isMosqueModalOpen, setIsMosqueModalOpen] = useState(false);
+  const [editingMosqueId, setEditingMosqueId] = useState<string | null>(null);
   const [isSubmittingMosque, setIsSubmittingMosque] = useState(false);
   const [mosqueSuccess, setMosqueSuccess] = useState(false);
 
@@ -216,6 +217,7 @@ export default function HomePage() {
             name: m.name,
             type: m.type,
             city: m.city ? `${m.city} ${m.village ? "- " + m.village : ""}` : "النيجر",
+            rawCity: m.city || "",
             village: m.village || "",
             latitude: m.latitude,
             longitude: m.longitude,
@@ -285,17 +287,87 @@ export default function HomePage() {
     return () => clearTimeout(id);
   }, []);
 
-  // 1. تسجيل مسجد جديد
+  // 1. تسجيل أو تعديل مسجد
+  const resetMosqueForm = () => {
+    setEditingMosqueId(null);
+    setName("");
+    setType("JUMA");
+    setCity("Maradi");
+    setVillage("");
+    setCapacity(300);
+    setHasWaterWell(true);
+    setHasSolarPower(true);
+    setImamName("");
+    setDeputyImamName("");
+    setMuezzinName("");
+    setDeputyMuezzinName("");
+    setLatitude("");
+    setLongitude("");
+  };
+
+  const handleOpenAddMosque = () => {
+    resetMosqueForm();
+    setIsMosqueModalOpen(true);
+  };
+
+  const handleOpenEditMosque = (m: MosqueItem) => {
+    setEditingMosqueId(m.id);
+    setName(m.name || "");
+    setType(m.type || "JUMA");
+    setCity(m.rawCity || m.city || "Maradi");
+    setVillage(m.village || "");
+    setCapacity(m.capacity || 100);
+    setHasWaterWell(Boolean(m.has_water_well));
+    setHasSolarPower(Boolean(m.has_solar_power));
+    setImamName(m.imam === "معتمد لدى الهيئة" ? "" : m.imam || "");
+    setDeputyImamName(m.deputyImam || "");
+    setMuezzinName(m.muezzin || "");
+    setDeputyMuezzinName(m.deputyMuezzin || "");
+    setLatitude(m.latitude !== null && m.latitude !== undefined ? String(m.latitude) : "");
+    setLongitude(m.longitude !== null && m.longitude !== undefined ? String(m.longitude) : "");
+    setIsMosqueModalOpen(true);
+  };
+
+  const handleDeleteMosque = async (m: MosqueItem) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        currentLocale === "ar"
+          ? `هل أنت متأكد من حذف مسجد "${m.name}"؟`
+          : currentLocale === "fr"
+            ? `Supprimer définitivement la mosquée « ${m.name} » ?`
+            : `Tabbatar da goge masallacin "${m.name}"?`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/mosques?id=${encodeURIComponent(m.id)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        await fetchData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || "تعذر حذف المسجد");
+      }
+    } catch {
+      alert("تعذر الاتصال بالخادم");
+    }
+  };
+
   const handleRegisterMosque = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
 
     setIsSubmittingMosque(true);
     try {
+      const isEdit = Boolean(editingMosqueId);
       const res = await fetch("/api/mosques", {
-        method: "POST",
+        method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(isEdit ? { id: editingMosqueId } : {}),
           name: name.trim(),
           type,
           city: city.trim(),
@@ -303,12 +375,12 @@ export default function HomePage() {
           capacity,
           hasWaterWell,
           hasSolarPower,
-          imamName: imamName.trim() || undefined,
-          deputyImamName: deputyImamName.trim() || undefined,
-          muezzinName: muezzinName.trim() || undefined,
-          deputyMuezzinName: deputyMuezzinName.trim() || undefined,
-          latitude: latitude.trim() ? Number(latitude) : undefined,
-          longitude: longitude.trim() ? Number(longitude) : undefined,
+          imamName: imamName.trim(),
+          deputyImamName: deputyImamName.trim(),
+          muezzinName: muezzinName.trim(),
+          deputyMuezzinName: deputyMuezzinName.trim(),
+          latitude: latitude.trim() ? Number(latitude) : null,
+          longitude: longitude.trim() ? Number(longitude) : null,
         }),
       });
 
@@ -319,17 +391,11 @@ export default function HomePage() {
           setIsSubmittingMosque(false);
           setMosqueSuccess(false);
           setIsMosqueModalOpen(false);
-          setName("");
-          setVillage("");
-          setImamName("");
-          setDeputyImamName("");
-          setMuezzinName("");
-          setDeputyMuezzinName("");
-          setLatitude("");
-          setLongitude("");
-        }, 1200);
+          resetMosqueForm();
+        }, 900);
       } else {
-        alert("حدث خطأ أثناء التسجيل");
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || "حدث خطأ أثناء الحفظ");
         setIsSubmittingMosque(false);
       }
     } catch {
@@ -531,7 +597,9 @@ export default function HomePage() {
         {activeTab === "mosques" && (
           <MosquesManagementPanel
             mosques={mosquesList}
-            onOpenAddModal={() => setIsMosqueModalOpen(true)}
+            onOpenAddModal={handleOpenAddMosque}
+            onEditMosque={handleOpenEditMosque}
+            onDeleteMosque={handleDeleteMosque}
           />
         )}
 
@@ -855,8 +923,12 @@ export default function HomePage() {
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">تسجيل بيت من بيوت الله في Supabase</h3>
-                  <p className="text-xs text-slate-400">إدخال معتمد في قاعدة البيانات السحابية</p>
+                  <h3 className="text-lg font-bold text-white">
+                    {editingMosqueId ? "تعديل بيانات المسجد والكادر" : "تسجيل بيت من بيوت الله في Supabase"}
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    {editingMosqueId ? "تحديث بيانات المسجد والأئمة والمؤذنين والموقع" : "إدخال معتمد في قاعدة البيانات السحابية"}
+                  </p>
                 </div>
               </div>
               <button onClick={() => setIsMosqueModalOpen(false)} className="p-2 text-slate-400 hover:text-white cursor-pointer">
@@ -867,7 +939,9 @@ export default function HomePage() {
             {mosqueSuccess ? (
               <div className="py-8 text-center space-y-3">
                 <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
-                <h4 className="text-lg font-bold text-white">تم تسجيل المسجد بنجاح!</h4>
+                <h4 className="text-lg font-bold text-white">
+                  {editingMosqueId ? "تم تحديث بيانات المسجد بنجاح!" : "تم تسجيل المسجد بنجاح!"}
+                </h4>
               </div>
             ) : (
               <form onSubmit={handleRegisterMosque} className="space-y-4 text-xs">
@@ -947,7 +1021,7 @@ export default function HomePage() {
                 <div className="pt-4 flex justify-end gap-3 border-t border-slate-800">
                   <button type="button" onClick={() => setIsMosqueModalOpen(false)} className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl cursor-pointer">إلغاء</button>
                   <button type="submit" disabled={isSubmittingMosque} className="px-6 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl cursor-pointer">
-                    {isSubmittingMosque ? "جاري الحفظ..." : "حفظ واعتماد"}
+                    {isSubmittingMosque ? "جاري الحفظ..." : editingMosqueId ? "حفظ التعديلات" : "حفظ واعتماد"}
                   </button>
                 </div>
               </form>

@@ -41,6 +41,7 @@ class _MosquesTabState extends State<MosquesTab> {
   // 'directory' | 'guards' | 'lessons'
   String _subTab = 'directory';
   bool _showAddMosqueForm = false;
+  String? _editingMosqueId;
   bool _loading = true;
   bool _submitting = false;
 
@@ -173,11 +174,91 @@ class _MosquesTabState extends State<MosquesTab> {
     );
   }
 
+  Future<bool> _confirmDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: ManaraColors.surface,
+        title: Text(_t('confirmDeleteTitle'), style: const TextStyle(color: Colors.white)),
+        content: Text(_t('confirmDeleteMsg'), style: const TextStyle(color: Colors.white70)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(_t('cancel')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFF43F5E),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(_t('deleteAction'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  void _clearMosqueForm() {
+    _editingMosqueId = null;
+    widget.mosqueNameController.clear();
+    widget.mosqueCityController.clear();
+    _villageCtrl.clear();
+    _imamCtrl.clear();
+    _deputyImamCtrl.clear();
+    _muezzinCtrl.clear();
+    _deputyMuezzinCtrl.clear();
+    _latCtrl.clear();
+    _lngCtrl.clear();
+  }
+
+  void _startEditMosque(Map<String, dynamic> m) {
+    setState(() {
+      _editingMosqueId = m['id']?.toString();
+      widget.mosqueNameController.text = (m['name'] ?? '').toString();
+      widget.mosqueCityController.text = (m['city'] ?? '').toString();
+      _villageCtrl.text = (m['village'] ?? '').toString();
+      _imamCtrl.text = _staffByRole(m, 'IMAM');
+      _deputyImamCtrl.text = _staffByRole(m, 'DEPUTY_IMAM');
+      _muezzinCtrl.text = _staffByRole(m, 'MUEZZIN');
+      _deputyMuezzinCtrl.text = _staffByRole(m, 'DEPUTY_MUEZZIN');
+      _latCtrl.text = m['latitude'] != null ? m['latitude'].toString() : '';
+      _lngCtrl.text = m['longitude'] != null ? m['longitude'].toString() : '';
+      _showAddMosqueForm = true;
+    });
+  }
+
+  Future<void> _deleteMosque(Map<String, dynamic> m) async {
+    final id = m['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    if (!await _confirmDelete()) return;
+
+    try {
+      final res = await http
+          .delete(
+            Uri.parse('${AppConfig.apiBaseUrl}/api/mosques?id=${Uri.encodeComponent(id)}'),
+            headers: {'Authorization': 'Bearer $_token'},
+          )
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) {
+        await _loadAll();
+        _snack(_t('deletedSuccess'), ManaraColors.emerald);
+      } else {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        _snack((body['error'] ?? 'Error').toString(), const Color(0xFFF43F5E));
+      }
+    } catch (_) {
+      _snack(_t('syncFailed'), const Color(0xFFD97706));
+    }
+  }
+
   Future<void> _submitMosque() async {
     final name = widget.mosqueNameController.text.trim();
     if (name.isEmpty) return;
 
     setState(() => _submitting = true);
+    final isEdit = _editingMosqueId != null && _editingMosqueId!.isNotEmpty;
     final payload = <String, dynamic>{
       'name': name,
       'type': 'JUMA',
@@ -191,6 +272,9 @@ class _MosquesTabState extends State<MosquesTab> {
       'muezzinName': _muezzinCtrl.text.trim(),
       'deputyMuezzinName': _deputyMuezzinCtrl.text.trim(),
     };
+    if (isEdit) {
+      payload['id'] = _editingMosqueId;
+    }
     if (_latCtrl.text.trim().isNotEmpty) {
       payload['latitude'] = double.tryParse(_latCtrl.text.trim());
     }
@@ -200,16 +284,18 @@ class _MosquesTabState extends State<MosquesTab> {
 
     bool syncedOnline = false;
     try {
-      final res = await http
-          .post(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/mosques'),
-            headers: {
-              'Authorization': 'Bearer $_token',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(payload),
-          )
-          .timeout(const Duration(seconds: 12));
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/mosques');
+      final headers = {
+        'Authorization': 'Bearer $_token',
+        'Content-Type': 'application/json',
+      };
+      final res = isEdit
+          ? await http
+              .patch(uri, headers: headers, body: jsonEncode(payload))
+              .timeout(const Duration(seconds: 12))
+          : await http
+              .post(uri, headers: headers, body: jsonEncode(payload))
+              .timeout(const Duration(seconds: 12));
       if (res.statusCode == 200 || res.statusCode == 201) {
         syncedOnline = true;
       }
@@ -217,7 +303,7 @@ class _MosquesTabState extends State<MosquesTab> {
       syncedOnline = false;
     }
 
-    if (!syncedOnline) {
+    if (!syncedOnline && !isEdit) {
       await OfflineSyncEngine.recordFieldAction(
         entityType: 'MOSQUE',
         entityId: const Uuid().v4(),
@@ -227,15 +313,7 @@ class _MosquesTabState extends State<MosquesTab> {
       );
     }
 
-    widget.mosqueNameController.clear();
-    widget.mosqueCityController.clear();
-    _villageCtrl.clear();
-    _imamCtrl.clear();
-    _deputyImamCtrl.clear();
-    _muezzinCtrl.clear();
-    _deputyMuezzinCtrl.clear();
-    _latCtrl.clear();
-    _lngCtrl.clear();
+    _clearMosqueForm();
 
     if (mounted) {
       setState(() {
@@ -244,18 +322,43 @@ class _MosquesTabState extends State<MosquesTab> {
       });
       await _loadAll();
       _snack(
-        syncedOnline ? _t('savedOnline') : _t('savedOfflinePending'),
+        syncedOnline
+            ? (isEdit ? _t('updatedSuccess') : _t('savedOnline'))
+            : _t('savedOfflinePending'),
         syncedOnline ? ManaraColors.emerald : const Color(0xFFD97706),
       );
     }
   }
 
-  Future<void> _openAddGuardSheet() async {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    String selectedMosqueId =
-        _mosques.isNotEmpty ? (_mosques.first['id']?.toString() ?? '') : '';
-    String shift = 'DAY_SHIFT';
+  Future<void> _deleteExtra(String kind, String id) async {
+    if (id.isEmpty) return;
+    if (!await _confirmDelete()) return;
+
+    try {
+      final res = await http
+          .delete(
+            Uri.parse(
+              '${AppConfig.apiBaseUrl}/api/mosques/extras?kind=$kind&id=${Uri.encodeComponent(id)}',
+            ),
+            headers: {'Authorization': 'Bearer $_token'},
+          )
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) {
+        await _loadAll();
+        _snack(_t('deletedSuccess'), ManaraColors.emerald);
+      }
+    } catch (_) {
+      _snack(_t('syncFailed'), const Color(0xFFD97706));
+    }
+  }
+
+  Future<void> _openAddGuardSheet({Map<String, dynamic>? existing}) async {
+    final isEdit = existing != null;
+    final nameCtrl = TextEditingController(text: existing?['full_name']?.toString() ?? '');
+    final phoneCtrl = TextEditingController(text: existing?['phone']?.toString() ?? '');
+    String selectedMosqueId = existing?['mosque_id']?.toString() ??
+        (_mosques.isNotEmpty ? (_mosques.first['id']?.toString() ?? '') : '');
+    String shift = existing?['status'] == 'NIGHT_SHIFT' ? 'NIGHT_SHIFT' : 'DAY_SHIFT';
 
     await showModalBottomSheet(
       context: context,
@@ -277,7 +380,7 @@ class _MosquesTabState extends State<MosquesTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                _t('addGuardBtn'),
+                isEdit ? '${_t('editAction')} • ${_t('guardNameLabel')}' : _t('addGuardBtn'),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 17,
@@ -287,7 +390,9 @@ class _MosquesTabState extends State<MosquesTab> {
               const SizedBox(height: 14),
               if (_mosques.isNotEmpty) ...[
                 DropdownButtonFormField<String>(
-                  initialValue: selectedMosqueId.isNotEmpty ? selectedMosqueId : null,
+                  initialValue: _mosques.any((m) => m['id']?.toString() == selectedMosqueId)
+                      ? selectedMosqueId
+                      : null,
                   decoration: manaraFieldDecoration(_t('navMosques'), icon: Icons.mosque_outlined),
                   dropdownColor: ManaraColors.surface,
                   items: _mosques
@@ -344,34 +449,45 @@ class _MosquesTabState extends State<MosquesTab> {
                 ),
                 onPressed: () async {
                   if (nameCtrl.text.trim().isEmpty) return;
+                  final body = <String, dynamic>{
+                    'kind': 'GUARD',
+                    'mosqueId': selectedMosqueId,
+                    'fullName': nameCtrl.text.trim(),
+                    'phone': phoneCtrl.text.trim(),
+                    'shift': shift,
+                  };
+                  if (isEdit) body['id'] = existing['id'];
+
                   try {
-                    final res = await http
-                        .post(
-                          Uri.parse('${AppConfig.apiBaseUrl}/api/mosques/extras'),
-                          headers: {
-                            'Authorization': 'Bearer $_token',
-                            'Content-Type': 'application/json',
-                          },
-                          body: jsonEncode({
-                            'kind': 'GUARD',
-                            'mosqueId': selectedMosqueId,
-                            'fullName': nameCtrl.text.trim(),
-                            'phone': phoneCtrl.text.trim(),
-                            'shift': shift,
-                          }),
-                        )
-                        .timeout(const Duration(seconds: 10));
+                    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/mosques/extras');
+                    final headers = {
+                      'Authorization': 'Bearer $_token',
+                      'Content-Type': 'application/json',
+                    };
+                    final res = isEdit
+                        ? await http
+                            .patch(uri, headers: headers, body: jsonEncode(body))
+                            .timeout(const Duration(seconds: 10))
+                        : await http
+                            .post(uri, headers: headers, body: jsonEncode(body))
+                            .timeout(const Duration(seconds: 10));
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (res.statusCode == 200 || res.statusCode == 201) {
                       await _loadAll();
-                      _snack(_t('savedOnline'), ManaraColors.emerald);
+                      _snack(
+                        isEdit ? _t('updatedSuccess') : _t('savedOnline'),
+                        ManaraColors.emerald,
+                      );
                     }
                   } catch (_) {
                     if (ctx.mounted) Navigator.pop(ctx);
                     _snack(_t('savedOfflinePending'), const Color(0xFFD97706));
                   }
                 },
-                child: Text(_t('saveAndSync'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                child: Text(
+                  isEdit ? _t('save') : _t('saveAndSync'),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
               ),
             ],
           ),
@@ -390,7 +506,6 @@ class _MosquesTabState extends State<MosquesTab> {
     final mosqueMap = guard['mosques'] is Map ? guard['mosques'] as Map : null;
     final mosqueName = (mosqueMap?['name'] ?? '').toString();
 
-    // Optimistic local update
     setState(() {
       _attendance.removeWhere((a) => a['guardId'] == guardId && a['date'] == _selectedDate);
       _attendance.insert(0, {
@@ -432,14 +547,15 @@ class _MosquesTabState extends State<MosquesTab> {
     }
   }
 
-  Future<void> _openAddLessonSheet() async {
-    final titleCtrl = TextEditingController();
-    final teacherCtrl = TextEditingController();
-    final bookCtrl = TextEditingController();
-    final scheduleCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-    String selectedMosqueId =
-        _mosques.isNotEmpty ? (_mosques.first['id']?.toString() ?? '') : '';
+  Future<void> _openAddLessonSheet({Map<String, dynamic>? existing}) async {
+    final isEdit = existing != null;
+    final titleCtrl = TextEditingController(text: existing?['title']?.toString() ?? '');
+    final teacherCtrl = TextEditingController(text: existing?['teacherName']?.toString() ?? '');
+    final bookCtrl = TextEditingController(text: existing?['subjectBook']?.toString() ?? '');
+    final scheduleCtrl = TextEditingController(text: existing?['schedule']?.toString() ?? '');
+    final notesCtrl = TextEditingController(text: existing?['notes']?.toString() ?? '');
+    String selectedMosqueId = existing?['mosqueId']?.toString() ??
+        (_mosques.isNotEmpty ? (_mosques.first['id']?.toString() ?? '') : '');
 
     await showModalBottomSheet(
       context: context,
@@ -461,7 +577,7 @@ class _MosquesTabState extends State<MosquesTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                _t('addLessonBtn'),
+                isEdit ? '${_t('editAction')} • ${_t('tabLessons')}' : _t('addLessonBtn'),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 17,
@@ -471,7 +587,9 @@ class _MosquesTabState extends State<MosquesTab> {
               const SizedBox(height: 14),
               if (_mosques.isNotEmpty) ...[
                 DropdownButtonFormField<String>(
-                  initialValue: selectedMosqueId.isNotEmpty ? selectedMosqueId : null,
+                  initialValue: _mosques.any((m) => m['id']?.toString() == selectedMosqueId)
+                      ? selectedMosqueId
+                      : null,
                   decoration: manaraFieldDecoration(_t('navMosques'), icon: Icons.mosque_outlined),
                   dropdownColor: ManaraColors.surface,
                   items: _mosques
@@ -523,36 +641,47 @@ class _MosquesTabState extends State<MosquesTab> {
                 ),
                 onPressed: () async {
                   if (titleCtrl.text.trim().isEmpty || bookCtrl.text.trim().isEmpty) return;
+                  final body = <String, dynamic>{
+                    'kind': 'LESSON',
+                    'mosqueId': selectedMosqueId,
+                    'title': titleCtrl.text.trim(),
+                    'teacherName': teacherCtrl.text.trim(),
+                    'subjectBook': bookCtrl.text.trim(),
+                    'schedule': scheduleCtrl.text.trim(),
+                    'notes': notesCtrl.text.trim(),
+                  };
+                  if (isEdit) body['id'] = existing['id'];
+
                   try {
-                    final res = await http
-                        .post(
-                          Uri.parse('${AppConfig.apiBaseUrl}/api/mosques/extras'),
-                          headers: {
-                            'Authorization': 'Bearer $_token',
-                            'Content-Type': 'application/json',
-                          },
-                          body: jsonEncode({
-                            'kind': 'LESSON',
-                            'mosqueId': selectedMosqueId,
-                            'title': titleCtrl.text.trim(),
-                            'teacherName': teacherCtrl.text.trim(),
-                            'subjectBook': bookCtrl.text.trim(),
-                            'schedule': scheduleCtrl.text.trim(),
-                            'notes': notesCtrl.text.trim(),
-                          }),
-                        )
-                        .timeout(const Duration(seconds: 10));
+                    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/mosques/extras');
+                    final headers = {
+                      'Authorization': 'Bearer $_token',
+                      'Content-Type': 'application/json',
+                    };
+                    final res = isEdit
+                        ? await http
+                            .patch(uri, headers: headers, body: jsonEncode(body))
+                            .timeout(const Duration(seconds: 10))
+                        : await http
+                            .post(uri, headers: headers, body: jsonEncode(body))
+                            .timeout(const Duration(seconds: 10));
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (res.statusCode == 200 || res.statusCode == 201) {
                       await _loadAll();
-                      _snack(_t('savedOnline'), ManaraColors.emerald);
+                      _snack(
+                        isEdit ? _t('updatedSuccess') : _t('savedOnline'),
+                        ManaraColors.emerald,
+                      );
                     }
                   } catch (_) {
                     if (ctx.mounted) Navigator.pop(ctx);
                     _snack(_t('savedOfflinePending'), const Color(0xFFD97706));
                   }
                 },
-                child: Text(_t('saveAndSync'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                child: Text(
+                  isEdit ? _t('save') : _t('saveAndSync'),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
               ),
             ],
           ),
@@ -680,12 +809,23 @@ class _MosquesTabState extends State<MosquesTab> {
               ),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: _showAddMosqueForm ? const Color(0xFF334155) : ManaraColors.emerald,
+                  backgroundColor:
+                      _showAddMosqueForm ? const Color(0xFF334155) : ManaraColors.emerald,
                   foregroundColor: _showAddMosqueForm ? Colors.white : Colors.black,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                onPressed: () => setState(() => _showAddMosqueForm = !_showAddMosqueForm),
+                onPressed: () {
+                  setState(() {
+                    if (_showAddMosqueForm) {
+                      _clearMosqueForm();
+                      _showAddMosqueForm = false;
+                    } else {
+                      _clearMosqueForm();
+                      _showAddMosqueForm = true;
+                    }
+                  });
+                },
                 icon: Icon(_showAddMosqueForm ? Icons.list_rounded : Icons.add_rounded, size: 16),
                 label: Text(
                   _showAddMosqueForm ? _t('viewMosquesBtn') : _t('addMosqueBtn'),
@@ -697,7 +837,9 @@ class _MosquesTabState extends State<MosquesTab> {
           const SizedBox(height: 12),
           if (_showAddMosqueForm)
             ManaraFormCard(
-              title: _t('newMosque'),
+              title: _editingMosqueId != null
+                  ? '${_t('editAction')} • ${_t('navMosques')}'
+                  : _t('newMosque'),
               icon: Icons.mosque_rounded,
               accentColor: ManaraColors.emeraldBright,
               children: [
@@ -812,9 +954,13 @@ class _MosquesTabState extends State<MosquesTab> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
                         )
-                      : const Icon(Icons.add_location_alt_rounded),
+                      : Icon(
+                          _editingMosqueId != null
+                              ? Icons.save_rounded
+                              : Icons.add_location_alt_rounded,
+                        ),
                   label: Text(
-                    _t('saveAndSync'),
+                    _editingMosqueId != null ? _t('save') : _t('saveAndSync'),
                     style: const TextStyle(fontWeight: FontWeight.w900),
                   ),
                 ),
@@ -878,6 +1024,16 @@ class _MosquesTabState extends State<MosquesTab> {
                     ),
                   ],
                 ),
+              ),
+              IconButton(
+                tooltip: _t('editAction'),
+                icon: const Icon(Icons.edit_outlined, size: 19, color: ManaraColors.emeraldBright),
+                onPressed: () => _startEditMosque(m),
+              ),
+              IconButton(
+                tooltip: _t('deleteAction'),
+                icon: const Icon(Icons.delete_outline_rounded, size: 19, color: Color(0xFFFB7185)),
+                onPressed: () => _deleteMosque(m),
               ),
             ],
           ),
@@ -1012,7 +1168,7 @@ class _MosquesTabState extends State<MosquesTab> {
                   foregroundColor: Colors.black,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                onPressed: _openAddGuardSheet,
+                onPressed: () => _openAddGuardSheet(),
                 icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
                 label: Text(_t('addGuardBtn'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
               ),
@@ -1057,25 +1213,35 @@ class _MosquesTabState extends State<MosquesTab> {
                         const Icon(Icons.shield_rounded, color: ManaraColors.sky, size: 19),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
-                            (g['full_name'] ?? '').toString(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14.5,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                (g['full_name'] ?? '').toString(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              Text(
+                                '$shiftText • ${mMap?["name"] ?? "—"} ${g["phone"] != null ? "• ${g["phone"]}" : ""}',
+                                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                              ),
+                            ],
                           ),
                         ),
-                        Text(
-                          shiftText,
-                          style: const TextStyle(color: ManaraColors.sky, fontSize: 11, fontWeight: FontWeight.w700),
+                        IconButton(
+                          tooltip: _t('editAction'),
+                          icon: const Icon(Icons.edit_outlined, size: 18, color: ManaraColors.sky),
+                          onPressed: () => _openAddGuardSheet(existing: g),
+                        ),
+                        IconButton(
+                          tooltip: _t('deleteAction'),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFFB7185)),
+                          onPressed: () => _deleteExtra('GUARD', gId),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${mMap?["name"] ?? "—"}  ${g["phone"] != null ? "• ${g["phone"]}" : ""}',
-                      style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
                     ),
                     const SizedBox(height: 10),
                     Row(
@@ -1173,7 +1339,7 @@ class _MosquesTabState extends State<MosquesTab> {
                   foregroundColor: Colors.black,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                onPressed: _openAddLessonSheet,
+                onPressed: () => _openAddLessonSheet(),
                 icon: const Icon(Icons.add_rounded, size: 16),
                 label: Text(
                   _t('addLessonBtn'),
@@ -1198,6 +1364,7 @@ class _MosquesTabState extends State<MosquesTab> {
             )
           else
             ..._lessons.map((l) {
+              final lId = (l['id'] ?? '').toString();
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(15),
@@ -1226,9 +1393,20 @@ class _MosquesTabState extends State<MosquesTab> {
                             ),
                           ),
                         ),
+                        const Spacer(),
+                        IconButton(
+                          tooltip: _t('editAction'),
+                          icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFFFBBF24)),
+                          onPressed: () => _openAddLessonSheet(existing: l),
+                        ),
+                        IconButton(
+                          tooltip: _t('deleteAction'),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFFB7185)),
+                          onPressed: () => _deleteExtra('LESSON', lId),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Text(
                       (l['title'] ?? '').toString(),
                       style: const TextStyle(

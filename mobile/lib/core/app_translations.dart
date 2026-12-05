@@ -153,6 +153,12 @@ class AppTranslations {
       'lessonScheduleLabel': 'الأيام والأوقات',
       'noGuardsYet': 'لا يوجد حراس مسجلون بعد.',
       'noLessonsYet': 'لا توجد مجالس علم مسجلة بعد.',
+      'editAction': 'تعديل',
+      'deleteAction': 'حذف',
+      'confirmDeleteTitle': 'تأكيد الحذف',
+      'confirmDeleteMsg': 'هل أنت متأكد من الحذف النهائي لهذا السجل؟',
+      'deletedSuccess': 'تم الحذف بنجاح',
+      'updatedSuccess': 'تم حفظ التعديلات بنجاح ✅',
     },
     'fr': {
       'appName': "Ihya'ous Sounnah",
@@ -306,6 +312,12 @@ class AppTranslations {
       'lessonScheduleLabel': 'Jours & Horaires',
       'noGuardsYet': 'Aucun gardien enregistré.',
       'noLessonsYet': 'Aucun cercle de savoir enregistré.',
+      'editAction': 'Modifier',
+      'deleteAction': 'Supprimer',
+      'confirmDeleteTitle': 'Confirmer la suppression',
+      'confirmDeleteMsg': 'Voulez-vous vraiment supprimer cet enregistrement ?',
+      'deletedSuccess': 'Supprimé avec succès',
+      'updatedSuccess': 'Modifications enregistrées ✅',
     },
     'ha': {
       'appName': "Ihya'ous Sounnah",
@@ -459,6 +471,12 @@ class AppTranslations {
       'lessonScheduleLabel': 'Ranaku da lokaci',
       'noGuardsYet': 'Babu masu gadi tukuna.',
       'noLessonsYet': 'Babu majalisin ilimi tukuna.',
+      'editAction': 'Gyara',
+      'deleteAction': 'Goge',
+      'confirmDeleteTitle': 'Tabbatar da gogewa',
+      'confirmDeleteMsg': 'Shin kun tabbata kuna son goge wannan bayani?',
+      'deletedSuccess': 'An goge cikin nasara',
+      'updatedSuccess': 'An adana gyara cikin nasara ✅',
     },
   };
 
