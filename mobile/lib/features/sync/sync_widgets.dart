@@ -264,7 +264,7 @@ class SyncScreenTab extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          (item['entityType'] ?? 'RECORD').toString(),
+                          '${item.entityType} • ${item.action.name.toUpperCase()}',
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 13.5,
@@ -273,7 +273,7 @@ class SyncScreenTab extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          (item['createdAt'] ?? '').toString(),
+                          item.createdAt.toLocal().toString().substring(0, 16),
                           style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                         ),
                       ],
