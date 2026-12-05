@@ -1350,6 +1350,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           QuranTab(
             locale: widget.currentLocale,
+            session: widget.session,
             syncBanner: emptyBanner,
             studentController: _studentController,
             surahController: _surahController,

@@ -38,6 +38,7 @@ import { supabase } from "@/infrastructure/supabase/client";
 import MosquesManagementPanel, {
   type EnhancedMosqueItem,
 } from "@/components/MosquesManagementPanel";
+import QuranSchoolsPanel from "@/components/QuranSchoolsPanel";
 
 type MosqueItem = EnhancedMosqueItem;
 
@@ -603,9 +604,10 @@ export default function HomePage() {
           />
         )}
 
-        {/* Tab 2: Quran Circles Module */}
+        {/* Tab 2: Quranic Schools & Circles Module */}
         {activeTab === "quran" && (
-          <div className="space-y-6">
+          <div className="space-y-8">
+            <QuranSchoolsPanel mosqueNames={mosquesList.map((m) => m.name)} />
             <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
                 <div className="flex items-center gap-4">
