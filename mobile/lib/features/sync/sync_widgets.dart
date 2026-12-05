@@ -20,18 +20,37 @@ class SyncHeaderBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasPending = pendingCount > 0;
+    final statusColor = hasPending ? const Color(0xFFF59E0B) : const Color(0xFF10B981);
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF064E3B), Color(0xFF0F172A)],
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            statusColor.withValues(alpha: 0.16),
+            const Color(0xFF111C2E),
+          ],
         ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF059669).withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: statusColor.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.wifi_off, color: Color(0xFF34D399), size: 28),
+          Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              color: statusColor.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              hasPending ? Icons.cloud_sync_rounded : Icons.cloud_done_rounded,
+              color: statusColor,
+              size: 22,
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: InkWell(
@@ -42,36 +61,59 @@ class SyncHeaderBanner extends StatelessWidget {
                 children: [
                   Text(
                     _t('offlineMode'),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: Colors.white,
+                    ),
                   ),
+                  const SizedBox(height: 2),
                   Row(
                     children: [
-                      Text(
-                        '${_t('pendingOperations')}: $pendingCount',
-                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      Flexible(
+                        child: Text(
+                          hasPending
+                              ? '${_t('pendingOperations')}: $pendingCount'
+                              : _t('syncedReady'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: hasPending
+                                ? const Color(0xFFFBBF24)
+                                : const Color(0xFF6EE7B7),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 6),
-                      const Icon(Icons.info_outline, size: 14, color: Color(0xFF34D399)),
+                      const SizedBox(width: 5),
+                      Icon(Icons.info_outline_rounded, size: 13, color: statusColor),
                     ],
                   ),
                 ],
               ),
             ),
           ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF059669),
-              foregroundColor: Colors.white,
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF10B981),
+              foregroundColor: Colors.black,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
             ),
             onPressed: isSyncing ? null : onSync,
             icon: isSyncing
                 ? const SizedBox(
                     width: 14,
                     height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
                   )
-                : const Icon(Icons.sync, size: 16),
-            label: Text(_t('syncNow'), style: const TextStyle(fontSize: 11)),
+                : const Icon(Icons.sync_rounded, size: 16),
+            label: Text(
+              _t('syncNow'),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),

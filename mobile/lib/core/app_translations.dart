@@ -106,6 +106,12 @@ class AppTranslations {
       'memberPhone': 'رقم الهاتف',
       'addVillage': 'إضافة قرية',
       'emptyMembers': 'لا يوجد أعضاء مسجلون في هذه اللجنة بعد',
+      'searchHint': 'بحث سريع بالاسم أو القرية...',
+      'cancel': 'إلغاء',
+      'save': 'حفظ',
+      'welcomeBack': 'مرحباً بك في المنظومة الذكية',
+      'governanceSection': 'الحوكمة والتقارير الاستراتيجية',
+      'syncedReady': 'كافة البيانات متزامنة وجاهزة',
     },
     'fr': {
       'appName': "Ihya'ous Sounnah",
@@ -212,6 +218,12 @@ class AppTranslations {
       'memberPhone': 'Téléphone',
       'addVillage': 'Ajouter village',
       'emptyMembers': 'Aucun membre enregistré dans cette commission.',
+      'searchHint': 'Recherche rapide par nom ou village...',
+      'cancel': 'Annuler',
+      'save': 'Enregistrer',
+      'welcomeBack': 'Bienvenue sur la plateforme',
+      'governanceSection': 'Gouvernance & Rapports Stratégiques',
+      'syncedReady': 'Toutes les données sont synchronisées',
     },
     'ha': {
       'appName': "Ihya'ous Sounnah",
@@ -318,6 +330,12 @@ class AppTranslations {
       'memberPhone': 'Lambar waya',
       'addVillage': 'Ƙara ƙauye',
       'emptyMembers': 'Babu mambobi a wannan kwamitin tukuna.',
+      'searchHint': 'Nema da suna ko ƙauye...',
+      'cancel': 'Soke',
+      'save': 'Ajiye',
+      'welcomeBack': 'Barka da zuwa tsarin zamani',
+      'governanceSection': 'Shugabanci da Rahotanni',
+      'syncedReady': 'An daidaita dukkan bayanai',
     },
   };
 
