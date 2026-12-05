@@ -138,49 +138,120 @@ export async function POST(req: NextRequest) {
             UUID_REGEX.test(item.payload.mosqueId)
               ? item.payload.mosqueId
               : null;
-          const { data: mosque } = requestedMosqueId
-            ? { data: { id: requestedMosqueId } }
-            : await supabase
+          let msqId: string | null = requestedMosqueId;
+          if (!msqId) {
+            const { data: firstMosque } = await supabase
+              .from("mosques")
+              .select("id")
+              .eq("organization_id", orgId)
+              .limit(1)
+              .maybeSingle();
+            if (firstMosque?.id) {
+              msqId = firstMosque.id;
+            } else {
+              const { data: createdMosque } = await supabase
                 .from("mosques")
+                .insert({
+                  organization_id: orgId,
+                  name: "جامع النور الكبير",
+                  city: "Maradi",
+                  country: "Niger",
+                })
                 .select("id")
-                .eq("organization_id", orgId)
-                .limit(1)
                 .single();
-          const { data: staff } = await supabase
-            .from("mosque_staff")
-            .select("id")
-            .eq("organization_id", orgId)
-            .limit(1)
-            .single();
-
-          if (mosque?.id && staff?.id) {
-            const token = `NIKAH-${randomBytes(6).toString("hex").toUpperCase()}`;
-            const contractNumber = String(
-              item.payload.contractNumber ||
-                `NIKAH-${new Date().getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`
-            );
-            const { error } = await supabase.from("marriage_contracts").insert({
-              organization_id: orgId,
-              mosque_id: mosque.id,
-              imam_id: staff.id,
-              contract_number: contractNumber,
-              groom_full_name: String(item.payload.groomFullName || ""),
-              bride_full_name: String(item.payload.brideFullName || ""),
-              guardian_name: String(item.payload.guardianName || "الولي"),
-              witness1_name: String(item.payload.witness1Name || "الشاهد الأول"),
-              witness2_name: String(item.payload.witness2Name || "الشاهد الثاني"),
-              dowry_amount: Number(item.payload.dowryAmount) || 0,
-              dowry_status: String(item.payload.dowryStatus || "PAID"),
-              dowry_notes: item.payload.dowryNotes ? String(item.payload.dowryNotes) : null,
-              contract_date: String(
-                item.payload.contractDate || new Date().toISOString().split("T")[0]
-              ),
-              verification_token: token,
-              idempotency_key: item.idempotencyKey,
-              status: "OFFICIALLY_REGISTERED",
-            });
-            if (error) throw new Error(error.message);
+              msqId = createdMosque?.id ?? null;
+            }
           }
+
+          if (!msqId) {
+            throw new Error("Unable to resolve mosque for marriage contract");
+          }
+
+          const cleanImamName =
+            typeof item.payload.imamName === "string" && item.payload.imamName.trim()
+              ? item.payload.imamName.trim()
+              : "";
+          let imId: string | null = null;
+          if (cleanImamName) {
+            const { data: matchedStaff } = await supabase
+              .from("mosque_staff")
+              .select("id")
+              .eq("mosque_id", msqId)
+              .eq("full_name", cleanImamName)
+              .limit(1)
+              .maybeSingle();
+            if (matchedStaff?.id) {
+              imId = matchedStaff.id;
+            } else {
+              const { data: createdStaff } = await supabase
+                .from("mosque_staff")
+                .insert({
+                  organization_id: orgId,
+                  mosque_id: msqId,
+                  full_name: cleanImamName,
+                  role: "IMAM",
+                  status: "ACTIVE",
+                })
+                .select("id")
+                .single();
+              imId = createdStaff?.id ?? null;
+            }
+          }
+          if (!imId) {
+            const { data: anyStaff } = await supabase
+              .from("mosque_staff")
+              .select("id")
+              .eq("organization_id", orgId)
+              .limit(1)
+              .maybeSingle();
+            if (anyStaff?.id) {
+              imId = anyStaff.id;
+            } else {
+              const { data: fallbackStaff } = await supabase
+                .from("mosque_staff")
+                .insert({
+                  organization_id: orgId,
+                  mosque_id: msqId,
+                  full_name: cleanImamName || "الإمام المأذون بالمسجد",
+                  role: "IMAM",
+                  status: "ACTIVE",
+                })
+                .select("id")
+                .single();
+              imId = fallbackStaff?.id ?? null;
+            }
+          }
+
+          if (!imId) {
+            throw new Error("Unable to resolve imam for marriage contract");
+          }
+
+          const token = `NIKAH-${randomBytes(6).toString("hex").toUpperCase()}`;
+          const contractNumber = String(
+            item.payload.contractNumber ||
+              `NIKAH-${new Date().getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`
+          );
+          const { error } = await supabase.from("marriage_contracts").insert({
+            organization_id: orgId,
+            mosque_id: msqId,
+            imam_id: imId,
+            contract_number: contractNumber,
+            groom_full_name: String(item.payload.groomFullName || ""),
+            bride_full_name: String(item.payload.brideFullName || ""),
+            guardian_name: String(item.payload.guardianName || "الولي"),
+            witness1_name: String(item.payload.witness1Name || "الشاهد الأول"),
+            witness2_name: String(item.payload.witness2Name || "الشاهد الثاني"),
+            dowry_amount: Number(item.payload.dowryAmount) || 0,
+            dowry_status: String(item.payload.dowryStatus || "PAID"),
+            dowry_notes: item.payload.dowryNotes ? String(item.payload.dowryNotes) : null,
+            contract_date: String(
+              item.payload.contractDate || new Date().toISOString().split("T")[0]
+            ),
+            verification_token: token,
+            idempotency_key: item.idempotencyKey,
+            status: "OFFICIALLY_REGISTERED",
+          });
+          if (error) throw new Error(error.message);
           rule = "IMMUTABLE_NIKAH_LOCK";
           outcome = "OFFICIALLY_REGISTERED";
         } else if (item.entityType === "DONATION") {

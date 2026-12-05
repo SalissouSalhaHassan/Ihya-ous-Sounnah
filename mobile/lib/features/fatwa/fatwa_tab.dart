@@ -47,7 +47,7 @@ class FatwaTab extends StatelessWidget {
                 ),
                 onPressed: onSave,
                 icon: const Icon(Icons.send),
-                label: Text(_t('saveLocal'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                label: Text(_t('saveAndSync'), style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           ),

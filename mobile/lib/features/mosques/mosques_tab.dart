@@ -55,7 +55,7 @@ class MosquesTab extends StatelessWidget {
                 ),
                 onPressed: onSave,
                 icon: const Icon(Icons.add_location_alt),
-                label: Text(_t('saveLocal'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                label: Text(_t('saveAndSync'), style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           ),

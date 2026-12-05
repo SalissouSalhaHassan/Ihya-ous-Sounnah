@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 import 'core/app_config.dart';
 import 'core/app_translations.dart';
@@ -157,6 +159,51 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _refreshLocalState();
+    _syncSilentlyOnStartup();
+  }
+
+  Future<void> _syncSilentlyOnStartup() async {
+    try {
+      final deviceId = await OfflineSyncEngine.getOrCreateDeviceId();
+      final client = ManaraSyncClient(
+        serverBaseUrl: AppConfig.apiBaseUrl,
+        deviceId: deviceId,
+        staffId: _staffId,
+        organizationId: (widget.session['organizationId'] ?? '').toString(),
+        accessToken: (widget.session['accessToken'] ?? '').toString(),
+      );
+      await client.pushPendingAndPullDelta();
+      if (mounted) _refreshLocalState();
+    } catch (_) {
+      // Offline at startup — keep local state safely
+    }
+  }
+
+  /// Attempt immediate online sync after saving any record locally.
+  /// If internet is connected, record is synced immediately (0 pending!).
+  /// If offline, record stays safely queued in Hive outbox.
+  Future<void> _autoSyncAfterRecord({Color onlineColor = ManaraColors.emerald}) async {
+    try {
+      final deviceId = await OfflineSyncEngine.getOrCreateDeviceId();
+      final client = ManaraSyncClient(
+        serverBaseUrl: AppConfig.apiBaseUrl,
+        deviceId: deviceId,
+        staffId: _staffId,
+        organizationId: (widget.session['organizationId'] ?? '').toString(),
+        accessToken: (widget.session['accessToken'] ?? '').toString(),
+      );
+      await client.pushPendingAndPullDelta();
+      _refreshLocalState();
+      _showNotification(_t('savedOnline'), color: onlineColor);
+    } catch (e) {
+      _refreshLocalState();
+      if (e.toString().contains('UNAUTHORIZED')) {
+        _showNotification(_t('sessionExpired'), color: const Color(0xFFDC2626));
+        await widget.onLogout();
+      } else {
+        _showNotification(_t('savedOfflinePending'), color: const Color(0xFFD97706));
+      }
+    }
   }
 
   @override
@@ -263,11 +310,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     _studentController.clear();
     _refreshLocalState();
-    _showNotification(_t('saveLocal'));
+    await _autoSyncAfterRecord(onlineColor: const Color(0xFF0D9488));
   }
 
-  Future<void> _recordNikah() async {
-    if (_groomController.text.trim().isEmpty || _brideController.text.trim().isEmpty) return;
+  Future<bool> _recordNikah() async {
+    if (_groomController.text.trim().isEmpty || _brideController.text.trim().isEmpty) {
+      return false;
+    }
 
     final statusLabels = {
       'CELIBATAIRE': 'البكر / Célibataire',
@@ -308,13 +357,43 @@ class _HomeScreenState extends State<HomeScreen> {
       payload['imamName'] = _imamNameController.text.trim();
     }
 
-    await OfflineSyncEngine.recordFieldAction(
-      entityType: 'MARRIAGE',
-      entityId: const Uuid().v4(),
-      action: SyncAction.insert,
-      payload: payload,
-      staffId: _staffId,
-    );
+    // 1. Try direct online submission to /api/marriage first
+    bool syncedOnline = false;
+    final token = (widget.session['accessToken'] ?? '').toString();
+    try {
+      final res = await http
+          .post(
+            Uri.parse('${AppConfig.apiBaseUrl}/api/marriage'),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        syncedOnline = true;
+      } else if (res.statusCode == 401) {
+        _showNotification(_t('sessionExpired'), color: const Color(0xFFDC2626));
+        await widget.onLogout();
+        return false;
+      }
+    } catch (_) {
+      syncedOnline = false;
+    }
+
+    // 2. Only queue in local outbox if offline / unreachable
+    if (!syncedOnline) {
+      await OfflineSyncEngine.recordFieldAction(
+        entityType: 'MARRIAGE',
+        entityId: const Uuid().v4(),
+        action: SyncAction.insert,
+        payload: payload,
+        staffId: _staffId,
+      );
+    }
+
     _groomController.clear();
     _groomRepController.clear();
     _brideController.clear();
@@ -324,7 +403,13 @@ class _HomeScreenState extends State<HomeScreen> {
     _imamNameController.clear();
     setState(() => _brideMaritalStatus = 'CELIBATAIRE');
     _refreshLocalState();
-    _showNotification(_t('saveLocal'), color: const Color(0xFFE11D48));
+
+    if (syncedOnline) {
+      _showNotification(_t('savedOnline'), color: ManaraColors.emerald);
+    } else {
+      _showNotification(_t('savedOfflinePending'), color: const Color(0xFFD97706));
+    }
+    return true;
   }
 
   Future<void> _recordMosque() async {
@@ -346,7 +431,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _mosqueNameController.clear();
     _mosqueCityController.clear();
     _refreshLocalState();
-    _showNotification(_t('saveLocal'), color: ManaraColors.emerald);
+    await _autoSyncAfterRecord(onlineColor: ManaraColors.emerald);
   }
 
   Future<void> _recordSecurity() async {
@@ -364,7 +449,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     _plateController.clear();
     _refreshLocalState();
-    _showNotification(_t('saveLocal'), color: const Color(0xFF2563EB));
+    await _autoSyncAfterRecord(onlineColor: const Color(0xFF2563EB));
   }
 
   Future<void> _recordFuneral() async {
@@ -382,7 +467,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     _deceasedNameController.clear();
     _refreshLocalState();
-    _showNotification(_t('saveLocal'), color: const Color(0xFF9333EA));
+    await _autoSyncAfterRecord(onlineColor: const Color(0xFF9333EA));
   }
 
   Future<void> _recordFatwa() async {
@@ -401,7 +486,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     _questionController.clear();
     _refreshLocalState();
-    _showNotification(_t('saveLocal'), color: const Color(0xFFD97706));
+    await _autoSyncAfterRecord(onlineColor: const Color(0xFFD97706));
   }
 
   void _openBilan() {
@@ -1270,6 +1355,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           NikahTab(
             locale: widget.currentLocale,
+            session: widget.session,
             syncBanner: emptyBanner,
             groomController: _groomController,
             groomRepController: _groomRepController,

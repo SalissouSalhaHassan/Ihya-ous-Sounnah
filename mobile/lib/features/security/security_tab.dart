@@ -50,7 +50,7 @@ class SecurityTab extends StatelessWidget {
                 onPressed: onSave,
                 icon: const Icon(Icons.qr_code_scanner),
                 label: Text(
-                  _t('saveSecurityOffline'),
+                  _t('saveAndSync'),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
