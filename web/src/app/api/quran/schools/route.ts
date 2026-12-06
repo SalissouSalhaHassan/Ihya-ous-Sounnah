@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   requireAuth,
   resolveOrganizationId,
+  matchesLocationScope,
 } from "@/infrastructure/supabase/auth";
 import { cleanString, parseJsonBody } from "@/lib/validation";
 
@@ -220,6 +221,30 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "معرف المدرسة غير صالح" }, { status: 400 });
     }
 
+    const { data: existingRow } = await supabase
+      .from("sync_outbox_queue")
+      .select("id, payload")
+      .eq("id", id)
+      .eq("entity_type", "QURAN_SCHOOL")
+      .maybeSingle();
+
+    if (!existingRow) {
+      return NextResponse.json({ error: "المدرسة غير موجودة" }, { status: 404 });
+    }
+
+    try {
+      const prev = JSON.parse(existingRow.payload) as Record<string, unknown>;
+      const loc = `${prev.village || ""} ${prev.city || ""}`;
+      if (!matchesLocationScope(loc, role === "ADMIN", village)) {
+        return NextResponse.json(
+          { error: "غير مسموح بتعديل مدرسة خارج نطاق صلاحيتك (Forbidden)" },
+          { status: 403 }
+        );
+      }
+    } catch {
+      // ignore parse errors
+    }
+
     const payloadObj = buildSchoolPayload(parsed.data, role, village);
     if (!payloadObj.name) {
       return NextResponse.json({ error: "اسم المدرسة القرآنية مطلوب" }, { status: 400 });
@@ -258,7 +283,7 @@ export async function DELETE(req: NextRequest) {
   const auth = await requireAuth(["ADMIN", "IMAM", "INSPECTOR"], req);
   if (!auth.ok) return auth.response;
 
-  const { supabase } = auth.context;
+  const { supabase, role, village } = auth.context;
   const id = req.nextUrl.searchParams.get("id") || "";
 
   if (!id || !UUID_REGEX.test(id)) {
@@ -266,6 +291,30 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
+    const { data: existingRow } = await supabase
+      .from("sync_outbox_queue")
+      .select("id, payload")
+      .eq("id", id)
+      .eq("entity_type", "QURAN_SCHOOL")
+      .maybeSingle();
+
+    if (!existingRow) {
+      return NextResponse.json({ error: "المدرسة غير موجودة" }, { status: 404 });
+    }
+
+    try {
+      const prev = JSON.parse(existingRow.payload) as Record<string, unknown>;
+      const loc = `${prev.village || ""} ${prev.city || ""}`;
+      if (!matchesLocationScope(loc, role === "ADMIN", village)) {
+        return NextResponse.json(
+          { error: "غير مسموح بحذف مدرسة خارج نطاق صلاحيتك (Forbidden)" },
+          { status: 403 }
+        );
+      }
+    } catch {
+      // ignore parse errors
+    }
+
     const { error } = await supabase
       .from("sync_outbox_queue")
       .delete()

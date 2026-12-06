@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   requireAuth,
   resolveOrganizationId,
+  matchesLocationScope,
 } from "@/infrastructure/supabase/auth";
 import { cleanString, parseJsonBody } from "@/lib/validation";
 
@@ -113,10 +114,7 @@ function matchesVillageScope(
   isAdmin: boolean,
   userVillage: string | null
 ): boolean {
-  if (isAdmin || !userVillage) return true;
-  const scope = userVillage.toLowerCase().trim();
-  const target = villageName.toLowerCase().trim();
-  return target.includes(scope) || scope.includes(target);
+  return matchesLocationScope(villageName, isAdmin, userVillage);
 }
 
 // جلب جميع القرى واللجان الجهوية وأعضائها مع عزل الصلاحيات حسب القرية

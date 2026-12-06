@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth, resolveOrganizationId } from "@/infrastructure/supabase/auth";
+import {
+  requireAuth,
+  resolveOrganizationId,
+  extractScopeTokens,
+  matchesLocationScope,
+} from "@/infrastructure/supabase/auth";
 import { cleanString, parseJsonBody, parsePositiveNumber } from "@/lib/validation";
 
 function parseCoord(val: unknown): number | null {
@@ -26,10 +31,10 @@ export async function GET(req: NextRequest) {
     }
 
     if (role !== "ADMIN" && village) {
-      const safeVillage = village.replace(/[,%*()]/g, "").trim();
-      if (safeVillage) {
+      const tokens = extractScopeTokens(village);
+      if (tokens.length > 0) {
         query = query.or(
-          `village.ilike.%${safeVillage}%,city.ilike.%${safeVillage}%`
+          tokens.map((t) => `village.ilike.%${t}%,city.ilike.%${t}%`).join(",")
         );
       }
     }
@@ -180,8 +185,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (role !== "ADMIN" && userVillage) {
-      const target = `${existing.village || ""} ${existing.city || ""}`.toLowerCase();
-      if (!target.includes(userVillage.toLowerCase())) {
+      const target = `${existing.village || ""} ${existing.city || ""}`;
+      if (!matchesLocationScope(target, false, userVillage)) {
         return NextResponse.json(
           { error: "غير مسموح بتعديل مسجد خارج نطاق قريتك (Forbidden)" },
           { status: 403 }
@@ -303,8 +308,8 @@ export async function DELETE(req: NextRequest) {
     }
 
     if (role !== "ADMIN" && userVillage) {
-      const target = `${existing.village || ""} ${existing.city || ""}`.toLowerCase();
-      if (!target.includes(userVillage.toLowerCase())) {
+      const target = `${existing.village || ""} ${existing.city || ""}`;
+      if (!matchesLocationScope(target, false, userVillage)) {
         return NextResponse.json(
           { error: "غير مسموح بحذف مسجد خارج نطاق قريتك (Forbidden)" },
           { status: 403 }

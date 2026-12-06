@@ -108,7 +108,40 @@ export async function getAuthContext(req?: NextRequest | Request): Promise<AuthC
 }
 
 /**
- * يرجع معرفات المساجد التابعة لقرية المستخدم فقط؛
+ * يستخرج الاسم الكامل والاسم الأساسي للمقر/المدينة/القرية (مثلاً: "madarounfa Siège" -> ["madarounfa Siège", "madarounfa"])
+ */
+export function extractScopeTokens(village: string): string[] {
+  const full = village.replace(/[,%*()]/g, "").trim();
+  if (!full) return [];
+  const base = full
+    .replace(/\b(siège|siege|ville|village|section)\b/gi, "")
+    .replace(/(مقر|مدينة|قرية|شعبة)/g, "")
+    .replace(/[()[\]—–-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const tokens = [full];
+  if (base && base.length >= 2 && base.toLowerCase() !== full.toLowerCase()) {
+    tokens.push(base);
+  }
+  return tokens;
+}
+
+export function matchesLocationScope(
+  targetText: string,
+  isAdmin: boolean,
+  userVillage: string | null
+): boolean {
+  if (isAdmin || !userVillage) return true;
+  const hay = targetText.toLowerCase().trim();
+  const tokens = extractScopeTokens(userVillage);
+  return tokens.some((t) => {
+    const needle = t.toLowerCase();
+    return hay.includes(needle) || needle.includes(hay);
+  });
+}
+
+/**
+ * يرجع معرفات المساجد التابعة لقرية/مدينة/مقر المستخدم فقط؛
  * أما ADMIN (أو المستخدم بدون قرية مقيدة) فيرجع null لرؤية جميع البيانات.
  */
 export async function resolveVillageMosqueIds(
@@ -117,13 +150,17 @@ export async function resolveVillageMosqueIds(
   if (context.role === "ADMIN" || !context.village) {
     return null;
   }
-  const safeVillage = context.village.replace(/[,%*()]/g, "").trim();
-  if (!safeVillage) return null;
+  const tokens = extractScopeTokens(context.village);
+  if (tokens.length === 0) return null;
+
+  const orClauses = tokens
+    .map((t) => `village.ilike.%${t}%,city.ilike.%${t}%`)
+    .join(",");
 
   let query = context.supabase
     .from("mosques")
     .select("id")
-    .or(`village.ilike.%${safeVillage}%,city.ilike.%${safeVillage}%`);
+    .or(orClauses);
 
   if (context.organizationId) {
     query = query.eq("organization_id", context.organizationId);

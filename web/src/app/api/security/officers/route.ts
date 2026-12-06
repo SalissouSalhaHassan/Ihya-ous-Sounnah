@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   requireAuth,
   resolveOrganizationId,
+  matchesLocationScope,
 } from "@/infrastructure/supabase/auth";
 import { cleanString, parseJsonBody } from "@/lib/validation";
 
@@ -63,10 +64,8 @@ function matchesUserScope(
   isAdmin: boolean,
   userVillage: string | null
 ): boolean {
-  if (isAdmin || !userVillage) return true;
-  const scope = userVillage.toLowerCase().trim();
-  const hay = `${payload.village || ""} ${payload.city || ""}`.toLowerCase();
-  return hay.includes(scope);
+  const hay = `${payload.village || ""} ${payload.city || ""}`;
+  return matchesLocationScope(hay, isAdmin, userVillage);
 }
 
 // جلب قائمة رجال الأمن مع عزل الصلاحيات حسب المدينة والقرية
