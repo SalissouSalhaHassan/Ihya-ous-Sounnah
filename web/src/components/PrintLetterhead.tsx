@@ -12,6 +12,7 @@ interface PrintLetterheadProps {
   locale?: "ar" | "fr" | "ha";
   orientation?: "portrait" | "landscape";
   compact?: boolean;
+  bannerOnly?: boolean;
 }
 
 export function PrintLetterhead({
@@ -22,6 +23,7 @@ export function PrintLetterhead({
   locale = "fr",
   orientation = "portrait",
   compact = false,
+  bannerOnly = false,
 }: PrintLetterheadProps) {
   const identity = useIdentitySettings();
   const isRtl = locale === "ar";
@@ -54,25 +56,32 @@ export function PrintLetterhead({
 
   return (
     <div
-      className={`hidden print:block border-b-2 border-emerald-700 w-full ${
-        compact ? "mb-2 pb-1.5" : "mb-3 pb-2.5"
+      className={`hidden print:block w-full ${
+        bannerOnly
+          ? "mb-2 pb-1.5 border-b border-emerald-700/40"
+          : compact
+            ? "mb-2 pb-1.5 border-b-2 border-emerald-700"
+            : "mb-3 pb-2.5 border-b-2 border-emerald-700"
       }`}
       dir={isRtl ? "rtl" : "ltr"}
     >
       <style type="text/css" media="print">
-        {`@page { size: A4 ${orientation}; margin: 0; }`}
+        {`@page { size: A4 ${orientation}; margin: 8mm; }`}
       </style>
-      {/* Official Letterhead Banner - full width matching table */}
-      <div className={`w-full ${compact ? "mb-1.5" : "mb-2"}`}>
+      {/* Official Letterhead Banner - preserves exact natural aspect ratio */}
+      <div className={`w-full ${compact || bannerOnly ? "mb-1" : "mb-2"}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={identity.letterheadUrl || "/images/official-letterhead.jpg"}
           alt={`${identity.organizationName} — ${identity.coordinationName}`}
-          className={`w-full h-auto block ${compact ? "max-h-24 object-fill" : ""}`}
+          className={`w-full h-auto block mx-auto object-contain ${
+            compact || bannerOnly ? "max-h-28" : "max-h-36"
+          }`}
         />
       </div>
 
       {/* Document Title & Metadata Bar */}
+      {!bannerOnly && (
       <div
         className={`flex items-end justify-between gap-4 bg-slate-50 border border-slate-300 rounded-lg ${
           compact ? "px-3 py-1.5" : "px-4 py-2.5"
@@ -105,6 +114,7 @@ export function PrintLetterhead({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }

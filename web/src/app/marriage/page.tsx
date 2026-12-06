@@ -147,6 +147,7 @@ export default function MarriageModule() {
           locale={currentLocale}
           orientation={printOrientation}
           compact
+          bannerOnly
         />
 
         {/* Screen-Only Header Bar */}
