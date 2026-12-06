@@ -21,9 +21,11 @@ import {
   ShieldCheck,
   Plus,
   KeyRound,
+  Search,
 } from "lucide-react";
 import { useLocale } from "@/lib/locale-context";
 import { Locale } from "@/lib/i18n";
+import { MARADI_LOCALITES } from "@/lib/maradi-localities";
 import {
   IdentitySettings,
   IdentityScopeType,
@@ -223,8 +225,11 @@ export default function SettingsIdentityPage() {
   const [assignedVillage, setAssignedVillage] = useState<string | null>(null);
   const [villages, setVillages] = useState<string[]>([HQ_IDENTITY_KEY]);
   const [selectedVillage, setSelectedVillage] = useState<string>(HQ_IDENTITY_KEY);
+  const [activeTab, setActiveTab] = useState<"identity" | "villages">("identity");
+  const [villageSearch, setVillageSearch] = useState("");
+  const [villageScopeFilter, setVillageScopeFilter] = useState<"ALL" | IdentityScopeType>("ALL");
   const [newVillageName, setNewVillageName] = useState("");
-  const [newScopeType, setNewScopeType] = useState<IdentityScopeType>("VILLAGE");
+  const [newScopeType, setNewScopeType] = useState<IdentityScopeType>("SIEGE");
   const [newScopeCity, setNewScopeCity] = useState("Maradi");
   const [isAddingVillage, setIsAddingVillage] = useState(false);
   const [savingCloud, setSavingCloud] = useState(false);
@@ -414,135 +419,78 @@ export default function SettingsIdentityPage() {
           </div>
         </div>
 
-        {/* Multi-Village Identity Switcher */}
-        <div className="print:hidden bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center gap-2.5">
-          <span className="text-xs font-bold text-slate-400 flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-emerald-400" />
-            {currentLocale === "ar"
-              ? "الهوية حسب المقر / المدينة / القرية:"
-              : currentLocale === "ha"
-                ? "Shaidar Hedikwata / Gari / Ƙauye:"
-                : "Identité par Siège / Ville / Village :"}
-          </span>
-          {villages.map((vKey) => {
-            const active = selectedVillage === vKey;
-            const label = vKey === HQ_IDENTITY_KEY ? HQ_IDENTITY_LABEL : vKey;
-            const vSettings = loadIdentitySettings(vKey);
-            const scopeBadge =
-              vSettings.scopeType === "SIEGE"
-                ? "Siège"
-                : vSettings.scopeType === "CITY"
-                  ? "Ville"
-                  : "Village";
-            return (
-              <div
-                key={vKey}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                  active
-                    ? "bg-emerald-600 text-white border-emerald-500 shadow"
-                    : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleSelectVillage(vKey)}
-                  className="cursor-pointer flex items-center gap-1.5"
-                >
-                  <span
-                    className={`text-[9px] px-1.5 py-0.5 rounded-md font-extrabold ${
-                      active ? "bg-black/20 text-white" : "bg-slate-800 text-emerald-400"
-                    }`}
-                  >
-                    {scopeBadge}
-                  </span>
-                  <span>{label}</span>
-                </button>
-                {isAdmin && vKey !== HQ_IDENTITY_KEY && (
-                  <button
-                    type="button"
-                    onClick={() => void handleRemoveVillage(vKey)}
-                    className="ms-1 text-slate-300 hover:text-rose-300 cursor-pointer"
-                    title="Delete"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          {isAdmin && !isAddingVillage && (
+        {/* Dedicated Tabs + Active Siège Switcher */}
+        <div className="print:hidden bg-slate-900/70 border border-slate-800 rounded-2xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setIsAddingVillage(true)}
-              className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-dashed border-emerald-500/40 text-emerald-400 text-xs font-bold flex items-center gap-1 cursor-pointer"
+              onClick={() => setActiveTab("identity")}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition cursor-pointer ${
+                activeTab === "identity"
+                  ? "bg-emerald-600 text-white shadow"
+                  : "bg-slate-950 text-slate-300 border border-slate-800 hover:text-white"
+              }`}
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Settings className="w-3.5 h-3.5" />
               <span>
                 {currentLocale === "ar"
-                  ? "إضافة مقر / مدينة / قرية"
+                  ? "إعدادات الهوية البصرية"
                   : currentLocale === "ha"
-                    ? "Ƙara Hedikwata / Gari / Ƙauye"
-                    : "Ajouter Siège / Ville / Village"}
+                    ? "Saitunan Shaidar Hukuma"
+                    : "Paramètres & Identité"}
               </span>
             </button>
-          )}
-          {isAdmin && (
-            <Link
-              href="/access-control"
-              className="ms-auto px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5"
+            <button
+              type="button"
+              onClick={() => setActiveTab("villages")}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition cursor-pointer ${
+                activeTab === "villages"
+                  ? "bg-emerald-600 text-white shadow"
+                  : "bg-slate-950 text-slate-300 border border-slate-800 hover:text-white"
+              }`}
             >
-              <KeyRound className="w-3.5 h-3.5" />
+              <MapPin className="w-3.5 h-3.5" />
               <span>
                 {currentLocale === "ar"
-                  ? "صلاحيات المستخدمين (RBAC)"
+                  ? `المقرات والمدن والقرى (${villages.length})`
                   : currentLocale === "ha"
-                    ? "Izinin Masu Amfani"
-                    : "Permissions Utilisateurs"}
+                    ? `Hedikwata / Garuruwa / Ƙauyuka (${villages.length})`
+                    : `Identité par Siège / Ville / Village (${villages.length})`}
               </span>
-            </Link>
-          )}
-          {isAdmin && isAddingVillage && (
-            <form onSubmit={handleCreateVillage} className="w-full pt-2 mt-1 border-t border-slate-800 flex flex-wrap items-center gap-2">
-              <select
-                value={newScopeType}
-                onChange={(e) => setNewScopeType(e.target.value as IdentityScopeType)}
-                className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-emerald-300 font-bold"
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedVillage}
+              onChange={(e) => handleSelectVillage(e.target.value)}
+              className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-emerald-300 font-bold focus:outline-none focus:border-emerald-500"
+            >
+              {villages.map((vKey) => {
+                const label = vKey === HQ_IDENTITY_KEY ? HQ_IDENTITY_LABEL : vKey;
+                return (
+                  <option key={vKey} value={vKey}>
+                    {label}
+                  </option>
+                );
+              })}
+            </select>
+            {isAdmin && (
+              <Link
+                href="/access-control"
+                className="px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5"
               >
-                <option value="SIEGE">Siège / مقر</option>
-                <option value="CITY">Ville / مدينة</option>
-                <option value="VILLAGE">Village / قرية</option>
-              </select>
-              <input
-                type="text"
-                required
-                value={newVillageName}
-                onChange={(e) => setNewVillageName(e.target.value)}
-                placeholder="madarounfa Siège / Tessaoua..."
-                className="flex-1 min-w-[180px] bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
-              />
-              <input
-                type="text"
-                value={newScopeCity}
-                onChange={(e) => setNewScopeCity(e.target.value)}
-                placeholder="Ville / Région (Maradi)"
-                className="w-40 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
-              />
-              <button
-                type="submit"
-                disabled={savingCloud}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
-              >
-                {currentLocale === "ar" ? "إنشاء وحفظ" : "Créer"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsAddingVillage(false)}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
-              >
-                ×
-              </button>
-            </form>
-          )}
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>
+                  {currentLocale === "ar"
+                    ? "صلاحيات المستخدمين (RBAC)"
+                    : currentLocale === "ha"
+                      ? "Izinin Masu Amfani"
+                      : "Permissions Utilisateurs"}
+                </span>
+              </Link>
+            )}
+          </div>
         </div>
 
         {savedNotice && (
@@ -552,6 +500,205 @@ export default function SettingsIdentityPage() {
           </div>
         )}
 
+        {activeTab === "villages" && (
+          <div className="print:hidden bg-slate-900/75 border border-slate-800 rounded-3xl p-6 space-y-5 shadow-xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div>
+                <h2 className="text-base font-black text-white flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-emerald-400" />
+                  <span>
+                    {currentLocale === "ar"
+                      ? "إدارة الهويات حسب المقر والمدينة والقرية"
+                      : "Gestion des Identités par Siège, Ville & Village"}
+                  </span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {currentLocale === "ar"
+                    ? "اختر أي مقر أو مدينة أو قرية لتخصيص شعاره وختمه وبياناته، أو أنشئ هوية جديدة."
+                    : "Sélectionnez un Siège, une Ville ou un Village pour configurer son logo, cachet et coordonnées."}
+                </p>
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddingVillage((v) => !v)}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>
+                    {currentLocale === "ar"
+                      ? "إضافة مقر / مدينة / قرية"
+                      : "Ajouter Siège / Ville / Village"}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {isAdmin && isAddingVillage && (
+              <form
+                onSubmit={handleCreateVillage}
+                className="p-4 rounded-2xl bg-slate-950/80 border border-emerald-500/30 space-y-3"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                  <select
+                    value={newScopeType}
+                    onChange={(e) => setNewScopeType(e.target.value as IdentityScopeType)}
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-emerald-300 font-bold"
+                  >
+                    <option value="SIEGE">Siège</option>
+                    <option value="CITY">Ville</option>
+                    <option value="VILLAGE">Village</option>
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    value={newVillageName}
+                    onChange={(e) => setNewVillageName(e.target.value)}
+                    placeholder="Ex: Tessaoua Siège..."
+                    className="sm:col-span-2 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                  />
+                  <input
+                    type="text"
+                    list="settings-localites-list"
+                    value={newScopeCity}
+                    onChange={(e) => setNewScopeCity(e.target.value)}
+                    placeholder="Ville / Région (Maradi)"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                  />
+                  <datalist id="settings-localites-list">
+                    {MARADI_LOCALITES.map((loc) => (
+                      <option key={loc} value={loc} />
+                    ))}
+                  </datalist>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingVillage(false)}
+                    className="px-3.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                  >
+                    {currentLocale === "ar" ? "إلغاء" : "Annuler"}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingCloud}
+                    className="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                  >
+                    {currentLocale === "ar" ? "إنشاء وحفظ" : "Créer"}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Filter & Search Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: "ALL", label: currentLocale === "ar" ? `الكل (${villages.length})` : `Tous (${villages.length})` },
+                    { id: "SIEGE", label: "Siège" },
+                    { id: "CITY", label: "Ville" },
+                    { id: "VILLAGE", label: "Village" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setVillageScopeFilter(t.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      villageScopeFilter === t.id
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <div className="relative sm:ms-auto w-full sm:w-72">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute start-3 top-2.5" />
+                <input
+                  type="text"
+                  value={villageSearch}
+                  onChange={(e) => setVillageSearch(e.target.value)}
+                  placeholder={currentLocale === "ar" ? "ابحث عن مقر أو مدينة أو قرية..." : "Rechercher..."}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl ps-9 pe-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            {/* Organized Grid of Sièges / Villes / Villages */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {villages
+                .filter((vKey) => {
+                  const vSettings = loadIdentitySettings(vKey);
+                  const scope = vSettings.scopeType || "VILLAGE";
+                  if (villageScopeFilter !== "ALL" && scope !== villageScopeFilter) {
+                    return false;
+                  }
+                  const q = villageSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  const label = vKey === HQ_IDENTITY_KEY ? HQ_IDENTITY_LABEL : vKey;
+                  return (
+                    label.toLowerCase().includes(q) ||
+                    (vSettings.city || "").toLowerCase().includes(q)
+                  );
+                })
+                .map((vKey) => {
+                  const active = selectedVillage === vKey;
+                  const label = vKey === HQ_IDENTITY_KEY ? HQ_IDENTITY_LABEL : vKey;
+                  const vSettings = loadIdentitySettings(vKey);
+                  const scopeBadge =
+                    vSettings.scopeType === "SIEGE"
+                      ? "Siège"
+                      : vSettings.scopeType === "CITY"
+                        ? "Ville"
+                        : "Village";
+                  return (
+                    <div
+                      key={vKey}
+                      className={`rounded-2xl border p-4 flex items-center justify-between gap-3 transition ${
+                        active
+                          ? "bg-emerald-600/15 border-emerald-500 shadow"
+                          : "bg-slate-950/70 border-slate-800 hover:border-slate-600"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSelectVillage(vKey);
+                          setActiveTab("identity");
+                        }}
+                        className="flex-1 text-start min-w-0 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <span className="text-[10px] px-2 py-0.5 rounded-md font-extrabold bg-emerald-500/15 text-emerald-300">
+                            {scopeBadge}
+                          </span>
+                          <span className="text-[10px] text-slate-400 truncate">
+                            {vSettings.city || "Maradi"}
+                          </span>
+                        </div>
+                        <div className="text-xs font-black text-white truncate">{label}</div>
+                      </button>
+                      {isAdmin && vKey !== HQ_IDENTITY_KEY && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveVillage(vKey)}
+                          className="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 cursor-pointer shrink-0"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "identity" && (
         <form
           id="identity-settings-form"
           onSubmit={handleSave}
@@ -970,6 +1117,7 @@ export default function SettingsIdentityPage() {
             </div>
           </section>
         </form>
+        )}
 
         <PrintSignatureFooter locale={currentLocale} />
       </div>
