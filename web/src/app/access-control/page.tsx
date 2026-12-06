@@ -28,6 +28,7 @@ import {
   syncIdentitiesFromServer,
   saveIdentityToServer,
 } from "@/lib/identity-settings";
+import { MARADI_LOCALITES } from "@/lib/maradi-localities";
 
 interface AccessUser {
   id: string;
@@ -178,9 +179,11 @@ export default function AccessControlPage() {
 
   // Identité par Village / Section directory (Siège, Ville, Village)
   const [identities, setIdentities] = useState<IdentityDirectoryItem[]>([]);
+  const [identityFilterScope, setIdentityFilterScope] = useState<"ALL" | IdentityScopeType>("ALL");
+  const [identitySearch, setIdentitySearch] = useState("");
   const [isIdentityModalOpen, setIsIdentityModalOpen] = useState(false);
   const [identName, setIdentName] = useState("");
-  const [identScope, setIdentScope] = useState<IdentityScopeType>("VILLAGE");
+  const [identScope, setIdentScope] = useState<IdentityScopeType>("SIEGE");
   const [identCity, setIdentCity] = useState("Maradi");
   const [savingIdentity, setSavingIdentity] = useState(false);
 
@@ -213,9 +216,63 @@ export default function AccessControlPage() {
     }
   }, []);
 
+  const handleScopeChange = (nextScope: IdentityScopeType) => {
+    setIdentScope(nextScope);
+    const trimmed = identName.trim();
+    if (!trimmed) return;
+    const stripped = trimmed.replace(/\s+si[èe]ge$/i, "").trim();
+    if (nextScope === "SIEGE") {
+      setIdentName(`${stripped} Siège`);
+    } else if (trimmed.toLowerCase().endsWith("siège") || trimmed.toLowerCase().endsWith("siege")) {
+      setIdentName(stripped);
+    }
+  };
+
+  const handleSmartPickLocality = (loc: string) => {
+    setIdentCity(loc);
+    if (identScope === "SIEGE") {
+      setIdentName(`${loc} Siège`);
+    } else if (identScope === "CITY") {
+      setIdentName(loc);
+    } else {
+      setIdentName((prev) => (prev.trim() ? prev : loc));
+    }
+  };
+
+  const handleSmartNameInput = (val: string) => {
+    setIdentName(val);
+    const low = val.toLowerCase().trim();
+    const matchedLoc = MARADI_LOCALITES.find(
+      (l) => low === l.toLowerCase() || low.startsWith(`${l.toLowerCase()} `)
+    );
+    if (matchedLoc) {
+      setIdentCity(matchedLoc);
+    }
+    if (low.endsWith("siège") || low.endsWith("siege")) {
+      setIdentScope("SIEGE");
+    }
+  };
+
+  const normalizedIdentPreviewName = (() => {
+    const clean = identName.trim();
+    if (!clean) return "";
+    if (identScope === "SIEGE" && !/si[èe]ge/i.test(clean)) {
+      return `${clean} Siège`;
+    }
+    return clean;
+  })();
+
+  const isDuplicateIdentity =
+    normalizedIdentPreviewName.length > 0 &&
+    identities.some(
+      (i) =>
+        i.villageName.toLowerCase() === normalizedIdentPreviewName.toLowerCase() ||
+        i.villageKey.toLowerCase() === normalizedIdentPreviewName.toLowerCase()
+    );
+
   const handleCreateIdentity = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = identName.trim();
+    const clean = normalizedIdentPreviewName;
     if (!clean) return;
     setSavingIdentity(true);
     const settings = buildVillageDefaultSettings(
@@ -227,7 +284,7 @@ export default function AccessControlPage() {
     setIdentities(listIdentityDirectoryItems());
     setSavingIdentity(false);
     setIdentName("");
-    setIdentScope("VILLAGE");
+    setIdentScope("SIEGE");
     setIdentCity("Maradi");
     setIsIdentityModalOpen(false);
     setToast(
@@ -466,8 +523,53 @@ export default function AccessControlPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {identities.map((item) => {
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "ALL", label: currentLocale === "ar" ? `الكل (${identities.length})` : `Tous (${identities.length})` },
+                      { id: "SIEGE", label: `Siège (${identities.filter((i) => i.scopeType === "SIEGE").length})` },
+                      { id: "CITY", label: `Ville (${identities.filter((i) => i.scopeType === "CITY").length})` },
+                      { id: "VILLAGE", label: `Village (${identities.filter((i) => i.scopeType === "VILLAGE").length})` },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setIdentityFilterScope(tab.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                        identityFilterScope === tab.id
+                          ? "bg-emerald-600 text-white"
+                          : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={identitySearch}
+                  onChange={(e) => setIdentitySearch(e.target.value)}
+                  placeholder={currentLocale === "ar" ? "تصفية المقرات والقرى..." : "Filtrer..."}
+                  className="sm:ms-auto w-full sm:w-52 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] text-white focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
+                {identities
+                  .filter((item) => {
+                    if (identityFilterScope !== "ALL" && item.scopeType !== identityFilterScope) {
+                      return false;
+                    }
+                    const iq = identitySearch.trim().toLowerCase();
+                    if (!iq) return true;
+                    return (
+                      item.villageName.toLowerCase().includes(iq) ||
+                      item.city.toLowerCase().includes(iq)
+                    );
+                  })
+                  .map((item) => {
                   const val =
                     item.villageKey === HQ_IDENTITY_KEY
                       ? item.villageName
@@ -763,47 +865,142 @@ export default function AccessControlPage() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleCreateIdentity} className="space-y-3 text-xs">
+            <form onSubmit={handleCreateIdentity} className="space-y-3.5 text-xs">
+              {/* Smart Scope Type Segmented Switcher */}
               <div>
-                <label className="block text-slate-400 font-bold mb-1">
-                  {currentLocale === "ar" ? "النوع (Siège / المدينة / القرية)" : "Type"}
+                <label className="block text-slate-400 font-bold mb-1.5">
+                  {currentLocale === "ar"
+                    ? "نوع النطاق"
+                    : currentLocale === "ha"
+                      ? "Nau'in Wuri"
+                      : "Type d'entité"}
                 </label>
-                <select
-                  value={identScope}
-                  onChange={(e) => setIdentScope(e.target.value as IdentityScopeType)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-emerald-300 font-bold"
-                >
-                  <option value="SIEGE">Siège / مقر رئيسي أو فرعي</option>
-                  <option value="CITY">Ville / مدينة</option>
-                  <option value="VILLAGE">Village / قرية أو شعبة</option>
-                </select>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      {
+                        id: "SIEGE",
+                        label: currentLocale === "ar" ? "مقر (Siège)" : "Siège",
+                      },
+                      {
+                        id: "CITY",
+                        label: currentLocale === "ar" ? "مدينة (Ville)" : "Ville",
+                      },
+                      {
+                        id: "VILLAGE",
+                        label: currentLocale === "ar" ? "قرية (Village)" : "Village",
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const active = identScope === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleScopeChange(opt.id)}
+                        className={`py-2 px-2.5 rounded-xl border font-bold text-center transition cursor-pointer ${
+                          active
+                            ? "bg-emerald-600 text-white border-emerald-400 shadow"
+                            : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+
+              {/* Quick Locality Autocomplete Chips */}
+              <div>
+                <label className="block text-slate-400 font-bold mb-1.5">
+                  {currentLocale === "ar"
+                    ? "اختيار سريع من مقاطعات مرادي (LOCALITE):"
+                    : "Sélection rapide (Localités Maradi) :"}
+                </label>
+                <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl bg-slate-950/70 border border-slate-800">
+                  {MARADI_LOCALITES.filter((loc) => {
+                    const q = identName.replace(/\s+si[èe]ge$/i, "").trim().toLowerCase();
+                    return !q || loc.toLowerCase().includes(q);
+                  }).map((loc) => (
+                    <button
+                      key={loc}
+                      type="button"
+                      onClick={() => handleSmartPickLocality(loc)}
+                      className="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-emerald-600/25 border border-slate-700 hover:border-emerald-500/50 text-[11px] text-slate-200 font-semibold cursor-pointer transition"
+                    >
+                      {loc}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-slate-400 font-bold mb-1">
-                  {currentLocale === "ar" ? "الاسم الرسمي (Siège / Ville / Village) *" : "Nom officiel *"}
+                  {currentLocale === "ar"
+                    ? "الاسم الرسمي (Siège / Ville / Village) *"
+                    : "Nom officiel *"}
                 </label>
                 <input
                   type="text"
                   required
                   value={identName}
-                  onChange={(e) => setIdentName(e.target.value)}
-                  placeholder="Ex: madarounfa Siège, Tessaoua, Aguié..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white"
+                  onChange={(e) => handleSmartNameInput(e.target.value)}
+                  placeholder={
+                    identScope === "SIEGE"
+                      ? "Ex: Tessaoua Siège..."
+                      : identScope === "CITY"
+                        ? "Ex: Tessaoua..."
+                        : "Ex: Village Dan Issa..."
+                  }
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
                 />
               </div>
+
               <div>
                 <label className="block text-slate-400 font-bold mb-1">
-                  {currentLocale === "ar" ? "المدينة / الإقليم" : "Ville / Région"}
+                  {currentLocale === "ar" ? "المدينة / المقاطعة التابعة لها" : "Ville / Département"}
                 </label>
                 <input
                   type="text"
+                  list="maradi-localites-datalist"
                   value={identCity}
                   onChange={(e) => setIdentCity(e.target.value)}
                   placeholder="Maradi"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
                 />
+                <datalist id="maradi-localites-datalist">
+                  {MARADI_LOCALITES.map((loc) => (
+                    <option key={loc} value={loc} />
+                  ))}
+                </datalist>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+
+              {/* Live Smart Preview & Duplicate Check */}
+              {normalizedIdentPreviewName && (
+                <div
+                  className={`p-2.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 ${
+                    isDuplicateIdentity
+                      ? "bg-amber-500/10 border-amber-500/35 text-amber-300"
+                      : "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="px-1.5 py-0.5 rounded bg-black/30 font-extrabold shrink-0">
+                      {identScope === "SIEGE" ? "Siège" : identScope === "CITY" ? "Ville" : "Village"}
+                    </span>
+                    <span className="font-bold truncate">{normalizedIdentPreviewName}</span>
+                    <span className="opacity-75 shrink-0">• {identCity || "Maradi"}</span>
+                  </div>
+                  {isDuplicateIdentity && (
+                    <span className="text-[10px] font-extrabold shrink-0">
+                      {currentLocale === "ar" ? "موجود مسبقاً (سيُحدّث)" : "Déjà existant"}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setIsIdentityModalOpen(false)}
