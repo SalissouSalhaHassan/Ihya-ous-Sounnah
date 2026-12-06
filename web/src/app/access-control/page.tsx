@@ -13,9 +13,21 @@ import {
   CheckCircle2,
   X,
   RefreshCw,
+  MapPin,
+  Plus,
+  Settings,
 } from "lucide-react";
 import { useLocale } from "@/lib/locale-context";
 import { Locale } from "@/lib/i18n";
+import {
+  IdentityDirectoryItem,
+  IdentityScopeType,
+  HQ_IDENTITY_KEY,
+  buildVillageDefaultSettings,
+  listIdentityDirectoryItems,
+  syncIdentitiesFromServer,
+  saveIdentityToServer,
+} from "@/lib/identity-settings";
 
 interface AccessUser {
   id: string;
@@ -164,30 +176,67 @@ export default function AccessControlPage() {
   const [newRole, setNewRole] = useState("IMAM");
   const [newVillage, setNewVillage] = useState("");
 
+  // Identité par Village / Section directory (Siège, Ville, Village)
+  const [identities, setIdentities] = useState<IdentityDirectoryItem[]>([]);
+  const [isIdentityModalOpen, setIsIdentityModalOpen] = useState(false);
+  const [identName, setIdentName] = useState("");
+  const [identScope, setIdentScope] = useState<IdentityScopeType>("VILLAGE");
+  const [identCity, setIdentCity] = useState("Maradi");
+  const [savingIdentity, setSavingIdentity] = useState(false);
+
   const loadUsers = useCallback(async () => {
     setLoading(true);
     setApiError(null);
     try {
-      const res = await fetch("/api/admin/users");
-      if (res.status === 401 || res.status === 403) {
+      const [usersRes] = await Promise.all([
+        fetch("/api/admin/users"),
+        syncIdentitiesFromServer(),
+      ]);
+      setIdentities(listIdentityDirectoryItems());
+      if (usersRes.status === 401 || usersRes.status === 403) {
         setAccessDenied(true);
-        setDenyStatus(res.status);
+        setDenyStatus(usersRes.status);
         setUsers([]);
         return;
       }
-      if (res.ok) {
-        const data = await res.json();
+      if (usersRes.ok) {
+        const data = await usersRes.json();
         setAccessDenied(false);
         setDenyStatus(null);
         setUsers(data.users || []);
       } else {
-        const errData = await res.json().catch(() => null);
-        setApiError(errData?.error || `HTTP ${res.status}`);
+        const errData = await usersRes.json().catch(() => null);
+        setApiError(errData?.error || `HTTP ${usersRes.status}`);
       }
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const handleCreateIdentity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = identName.trim();
+    if (!clean) return;
+    setSavingIdentity(true);
+    const settings = buildVillageDefaultSettings(
+      clean,
+      identScope,
+      identCity.trim() || "Maradi"
+    );
+    await saveIdentityToServer(settings, clean);
+    setIdentities(listIdentityDirectoryItems());
+    setSavingIdentity(false);
+    setIdentName("");
+    setIdentScope("VILLAGE");
+    setIdentCity("Maradi");
+    setIsIdentityModalOpen(false);
+    setToast(
+      currentLocale === "ar"
+        ? `تم إنشاء هوية "${clean}" وربطها بقائمة الصلاحيات بنجاح`
+        : `Identité « ${clean} » créée et disponible dans les permissions`
+    );
+    setTimeout(() => setToast(null), 3000);
+  };
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -370,6 +419,87 @@ export default function AccessControlPage() {
               </div>
             </div>
 
+            {/* Identité par Village / Section Directory Card */}
+            <div className="bg-slate-900/70 border border-emerald-500/25 rounded-2xl p-5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xs font-black text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4" />
+                    <span>
+                      {currentLocale === "ar"
+                        ? "القائمة المعتمدة: Identité par Village / Section (المقر / المدينة / القرية)"
+                        : currentLocale === "ha"
+                          ? "Jerin Shaidar Hedikwata / Gari / Ƙauye (Identité par Village)"
+                          : "Répertoire officiel : Identité par Village / Section (Siège / Ville / Village)"}
+                    </span>
+                  </h2>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {currentLocale === "ar"
+                      ? "تُعتمد هذه القائمة في صلاحيات المستخدمين لربط كل حساب بمقره أو مدينته أو قريته وهويته الرسمية."
+                      : "Cette liste est utilisée pour attribuer à chaque utilisateur son Siège, sa Ville ou son Village et son identité officielle."}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsIdentityModalOpen(true)}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>
+                      {currentLocale === "ar"
+                        ? "إنشاء هوية مقر / مدينة / قرية"
+                        : currentLocale === "ha"
+                          ? "Ƙirƙiri Shaidar Wuri"
+                          : "Créer Siège / Ville / Village"}
+                    </span>
+                  </button>
+                  <Link
+                    href="/settings"
+                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                    <span>
+                      {currentLocale === "ar" ? "تخصيص الشعارات" : "Paramètres"}
+                    </span>
+                  </Link>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {identities.map((item) => {
+                  const val =
+                    item.villageKey === HQ_IDENTITY_KEY
+                      ? item.villageName
+                      : item.villageKey;
+                  const count = users.filter(
+                    (u) =>
+                      u.village.trim().toLowerCase() === val.toLowerCase() ||
+                      (item.villageKey === HQ_IDENTITY_KEY &&
+                        u.village.trim().toLowerCase().includes("maradi"))
+                  ).length;
+                  const scopeLabel =
+                    item.scopeType === "SIEGE"
+                      ? "Siège"
+                      : item.scopeType === "CITY"
+                        ? "Ville"
+                        : "Village";
+                  return (
+                    <div
+                      key={item.villageKey}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs"
+                    >
+                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-extrabold">
+                        {scopeLabel}
+                      </span>
+                      <span className="font-bold text-white">{item.villageName}</span>
+                      <span className="text-[10px] text-slate-400">({count})</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Users Table */}
             <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
               <div className="p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -425,8 +555,7 @@ export default function AccessControlPage() {
                           </select>
                         </td>
                         <td className="py-3 px-4">
-                          <input
-                            type="text"
+                          <select
                             value={u.village}
                             onChange={(e) =>
                               setUsers(
@@ -435,9 +564,41 @@ export default function AccessControlPage() {
                                 )
                               )
                             }
-                            placeholder="Village / Section..."
-                            className="w-full max-w-xs bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white"
-                          />
+                            className="w-full max-w-xs bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white font-semibold"
+                          >
+                            <option value="">
+                              {currentLocale === "ar"
+                                ? "— جميع المناطق (ADMIN / عام) —"
+                                : "— Toutes zones (Global / ADMIN) —"}
+                            </option>
+                            {identities.map((item) => {
+                              const val =
+                                item.villageKey === HQ_IDENTITY_KEY
+                                  ? item.villageName
+                                  : item.villageKey;
+                              const tag =
+                                item.scopeType === "SIEGE"
+                                  ? "[Siège]"
+                                  : item.scopeType === "CITY"
+                                    ? "[Ville]"
+                                    : "[Village]";
+                              return (
+                                <option key={item.villageKey} value={val}>
+                                  {tag} {item.villageName}
+                                </option>
+                              );
+                            })}
+                            {u.village.trim() &&
+                              !identities.some((item) => {
+                                const val =
+                                  item.villageKey === HQ_IDENTITY_KEY
+                                    ? item.villageName
+                                    : item.villageKey;
+                                return val.toLowerCase() === u.village.trim().toLowerCase();
+                              }) && (
+                                <option value={u.village}>{u.village}</option>
+                              )}
+                          </select>
                         </td>
                         <td className="py-3 px-4 text-end">
                           <div className="inline-flex items-center gap-1.5">
@@ -531,12 +692,32 @@ export default function AccessControlPage() {
                 </div>
                 <div>
                   <label className="block text-slate-400 font-bold mb-1">{dict.villageLabel}</label>
-                  <input
-                    type="text"
+                  <select
                     value={newVillage}
                     onChange={(e) => setNewVillage(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white"
-                  />
+                  >
+                    <option value="">
+                      {currentLocale === "ar" ? "— جميع المناطق —" : "— Global —"}
+                    </option>
+                    {identities.map((item) => {
+                      const val =
+                        item.villageKey === HQ_IDENTITY_KEY
+                          ? item.villageName
+                          : item.villageKey;
+                      const tag =
+                        item.scopeType === "SIEGE"
+                          ? "[Siège]"
+                          : item.scopeType === "CITY"
+                            ? "[Ville]"
+                            : "[Village]";
+                      return (
+                        <option key={item.villageKey} value={val}>
+                          {tag} {item.villageName}
+                        </option>
+                      );
+                    })}
+                  </select>
                 </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -552,6 +733,90 @@ export default function AccessControlPage() {
                   className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
                 >
                   {dict.createBtn}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Identité par Village / Section Modal */}
+      {isIdentityModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-emerald-500/30 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="font-black text-base text-white flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-emerald-400" />
+                <span>
+                  {currentLocale === "ar"
+                    ? "إنشاء هوية مقر / مدينة / قرية جديدة"
+                    : currentLocale === "ha"
+                      ? "Ƙirƙiri Shaidar Hedikwata / Gari / Ƙauye"
+                      : "Nouvelle Identité (Siège / Ville / Village)"}
+                </span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsIdentityModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateIdentity} className="space-y-3 text-xs">
+              <div>
+                <label className="block text-slate-400 font-bold mb-1">
+                  {currentLocale === "ar" ? "النوع (Siège / المدينة / القرية)" : "Type"}
+                </label>
+                <select
+                  value={identScope}
+                  onChange={(e) => setIdentScope(e.target.value as IdentityScopeType)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-emerald-300 font-bold"
+                >
+                  <option value="SIEGE">Siège / مقر رئيسي أو فرعي</option>
+                  <option value="CITY">Ville / مدينة</option>
+                  <option value="VILLAGE">Village / قرية أو شعبة</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-400 font-bold mb-1">
+                  {currentLocale === "ar" ? "الاسم الرسمي (Siège / Ville / Village) *" : "Nom officiel *"}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={identName}
+                  onChange={(e) => setIdentName(e.target.value)}
+                  placeholder="Ex: madarounfa Siège, Tessaoua, Aguié..."
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 font-bold mb-1">
+                  {currentLocale === "ar" ? "المدينة / الإقليم" : "Ville / Région"}
+                </label>
+                <input
+                  type="text"
+                  value={identCity}
+                  onChange={(e) => setIdentCity(e.target.value)}
+                  placeholder="Maradi"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsIdentityModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold cursor-pointer"
+                >
+                  {dict.cancelBtn}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingIdentity}
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {savingIdentity ? "..." : currentLocale === "ar" ? "حفظ واعتماد" : "Enregistrer"}
                 </button>
               </div>
             </form>

@@ -2,7 +2,11 @@
 
 import { useState, useEffect } from "react";
 
+export type IdentityScopeType = "SIEGE" | "CITY" | "VILLAGE";
+
 export interface IdentitySettings {
+  scopeType?: IdentityScopeType;
+  city?: string;
   organizationName: string;
   organizationSubtitle: string;
   coordinationName: string;
@@ -20,10 +24,19 @@ export interface IdentitySettings {
   showStampOnPrint: boolean;
 }
 
+export interface IdentityDirectoryItem {
+  villageKey: string;
+  villageName: string;
+  scopeType: IdentityScopeType;
+  city: string;
+}
+
 export const HQ_IDENTITY_KEY = "__hq__";
 export const HQ_IDENTITY_LABEL = "Coordination Régionale de Maradi (Siège)";
 
 export const DEFAULT_IDENTITY_SETTINGS: IdentitySettings = {
+  scopeType: "SIEGE",
+  city: "Maradi",
   organizationName: "Ihya'ous Sounnah",
   organizationSubtitle:
     "Association pour la Prédication, l'Éducation et l'Enseignement de l'Islam au Niger",
@@ -97,15 +110,51 @@ export function listIdentityVillages(): string[] {
   return [HQ_IDENTITY_KEY, ...keys];
 }
 
+export function listIdentityDirectoryItems(): IdentityDirectoryItem[] {
+  const profiles = readAllVillageProfiles();
+  const items: IdentityDirectoryItem[] = [
+    {
+      villageKey: HQ_IDENTITY_KEY,
+      villageName: HQ_IDENTITY_LABEL,
+      scopeType: "SIEGE",
+      city: profiles[HQ_IDENTITY_KEY]?.city || "Maradi",
+    },
+  ];
+  for (const [k, v] of Object.entries(profiles)) {
+    if (k === HQ_IDENTITY_KEY) continue;
+    const inferredScope: IdentityScopeType =
+      v?.scopeType ||
+      (k.toLowerCase().includes("siège") || k.toLowerCase().includes("siege")
+        ? "SIEGE"
+        : "VILLAGE");
+    items.push({
+      villageKey: k,
+      villageName: k,
+      scopeType: inferredScope,
+      city: v?.city || "Maradi",
+    });
+  }
+  return items;
+}
+
 export function buildVillageDefaultSettings(
-  villageKey?: string | null
+  villageKey?: string | null,
+  scopeType?: IdentityScopeType,
+  city?: string
 ): IdentitySettings {
   const key = normalizeVillageKey(villageKey);
   if (key === HQ_IDENTITY_KEY) {
     return DEFAULT_IDENTITY_SETTINGS;
   }
+  const resolvedScope: IdentityScopeType =
+    scopeType ||
+    (key.toLowerCase().includes("siège") || key.toLowerCase().includes("siege")
+      ? "SIEGE"
+      : "VILLAGE");
   return {
     ...DEFAULT_IDENTITY_SETTINGS,
+    scopeType: resolvedScope,
+    city: city || "Maradi",
     coordinationName: key,
     footerMention: `Document officiel — ${key} (Ihya'ous Sounnah)`,
   };
@@ -163,6 +212,103 @@ export function deleteIdentityVillage(villageKey: string): void {
   }
 }
 
+export async function syncIdentitiesFromServer(): Promise<{
+  isAdmin: boolean;
+  userVillage: string | null;
+  villages: string[];
+}> {
+  if (typeof window === "undefined") {
+    return { isAdmin: false, userVillage: null, villages: [HQ_IDENTITY_KEY] };
+  }
+  try {
+    const res = await fetch("/api/identity", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      const profilesMap = readAllVillageProfiles();
+      const serverProfiles = Array.isArray(data.profiles) ? data.profiles : [];
+      for (const p of serverProfiles) {
+        if (!p || !p.villageKey) continue;
+        const k = normalizeVillageKey(p.villageKey);
+        profilesMap[k] = {
+          scopeType: p.scopeType,
+          city: p.city,
+          organizationName: p.organizationName,
+          organizationSubtitle: p.organizationSubtitle,
+          coordinationName: p.coordinationName,
+          presidentName: p.presidentName,
+          letterheadUrl: p.letterheadUrl,
+          logoUrl: p.logoUrl,
+          stampUrl: p.stampUrl,
+          address: p.address,
+          phone: p.phone,
+          email: p.email,
+          website: p.website,
+          legalRegistration: p.legalRegistration,
+          footerMention: p.footerMention,
+          showWatermarkOnPrint: p.showWatermarkOnPrint,
+          showStampOnPrint: p.showStampOnPrint,
+        };
+      }
+      writeAllVillageProfiles(profilesMap);
+      const isAdmin = Boolean(data.isAdmin);
+      const userVillage = !isAdmin && data.userVillage ? String(data.userVillage).trim() : null;
+      if (userVillage) {
+        localStorage.setItem(ACTIVE_VILLAGE_KEY, userVillage);
+      }
+      return {
+        isAdmin,
+        userVillage,
+        villages: listIdentityVillages(),
+      };
+    }
+  } catch {
+    // offline fallback
+  }
+  return {
+    isAdmin: false,
+    userVillage: null,
+    villages: listIdentityVillages(),
+  };
+}
+
+export async function saveIdentityToServer(
+  settings: IdentitySettings,
+  villageKey?: string | null
+): Promise<boolean> {
+  const key = normalizeVillageKey(villageKey ?? getActiveIdentityVillage());
+  saveIdentitySettings(settings, key);
+  try {
+    const res = await fetch("/api/identity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        villageKey: key,
+        villageName: key === HQ_IDENTITY_KEY ? HQ_IDENTITY_LABEL : key,
+        ...settings,
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteIdentityFromServer(villageKey: string): Promise<boolean> {
+  const key = normalizeVillageKey(villageKey);
+  deleteIdentityVillage(key);
+  if (key === HQ_IDENTITY_KEY) return false;
+  try {
+    const res = await fetch(`/api/identity?villageKey=${encodeURIComponent(key)}`, {
+      method: "DELETE",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+let cloudSyncedOnce = false;
+
 export function useIdentitySettings(
   villageKey?: string | null
 ): IdentitySettings {
@@ -175,6 +321,10 @@ export function useIdentitySettings(
       setSettings(loadIdentitySettings(villageKey));
     };
     queueMicrotask(sync);
+    if (!cloudSyncedOnce) {
+      cloudSyncedOnce = true;
+      void syncIdentitiesFromServer();
+    }
     window.addEventListener(UPDATE_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {

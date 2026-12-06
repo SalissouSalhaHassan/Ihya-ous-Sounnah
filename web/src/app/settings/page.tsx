@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   Settings,
   Image as ImageIcon,
@@ -19,20 +20,24 @@ import {
   UserCheck,
   ShieldCheck,
   Plus,
+  KeyRound,
 } from "lucide-react";
 import { useLocale } from "@/lib/locale-context";
 import { Locale } from "@/lib/i18n";
 import {
   IdentitySettings,
+  IdentityScopeType,
   DEFAULT_IDENTITY_SETTINGS,
   HQ_IDENTITY_KEY,
   HQ_IDENTITY_LABEL,
   loadIdentitySettings,
-  saveIdentitySettings,
+  buildVillageDefaultSettings,
   resetIdentitySettings,
   listIdentityVillages,
   setActiveIdentityVillage,
-  deleteIdentityVillage,
+  syncIdentitiesFromServer,
+  saveIdentityToServer,
+  deleteIdentityFromServer,
 } from "@/lib/identity-settings";
 import {
   PrintLetterhead,
@@ -219,7 +224,10 @@ export default function SettingsIdentityPage() {
   const [villages, setVillages] = useState<string[]>([HQ_IDENTITY_KEY]);
   const [selectedVillage, setSelectedVillage] = useState<string>(HQ_IDENTITY_KEY);
   const [newVillageName, setNewVillageName] = useState("");
+  const [newScopeType, setNewScopeType] = useState<IdentityScopeType>("VILLAGE");
+  const [newScopeCity, setNewScopeCity] = useState("Maradi");
   const [isAddingVillage, setIsAddingVillage] = useState(false);
+  const [savingCloud, setSavingCloud] = useState(false);
   const [printOrientation, setPrintOrientation] = useState<
     "portrait" | "landscape"
   >("portrait");
@@ -232,19 +240,23 @@ export default function SettingsIdentityPage() {
   useEffect(() => {
     let active = true;
     const init = async () => {
-      let admin = false;
-      let village: string | null = null;
-      try {
-        const res = await fetch("/api/auth/me");
-        if (res.ok) {
-          const me = await res.json();
-          if (me?.authenticated) {
-            admin = me.role === "ADMIN";
-            village = !admin && me.village ? String(me.village).trim() : null;
+      const synced = await syncIdentitiesFromServer();
+      let admin = synced.isAdmin;
+      let village = synced.userVillage;
+
+      if (!admin && !village) {
+        try {
+          const res = await fetch("/api/auth/me");
+          if (res.ok) {
+            const me = await res.json();
+            if (me?.authenticated) {
+              admin = me.role === "ADMIN";
+              village = !admin && me.village ? String(me.village).trim() : null;
+            }
           }
+        } catch {
+          // ignore
         }
-      } catch {
-        // ignore
       }
 
       if (!active) return;
@@ -277,20 +289,30 @@ export default function SettingsIdentityPage() {
     setForm(loadIdentitySettings(key));
   };
 
-  const handleCreateVillage = (e: React.FormEvent) => {
+  const handleCreateVillage = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = newVillageName.trim();
     if (!clean) return;
-    const nextSettings = loadIdentitySettings(clean);
-    saveIdentitySettings(nextSettings, clean);
+    const nextSettings = buildVillageDefaultSettings(
+      clean,
+      newScopeType,
+      newScopeCity.trim() || "Maradi"
+    );
+    setSavingCloud(true);
+    await saveIdentityToServer(nextSettings, clean);
+    setSavingCloud(false);
     setVillages(listIdentityVillages());
     handleSelectVillage(clean);
     setNewVillageName("");
+    setNewScopeType("VILLAGE");
+    setNewScopeCity("Maradi");
     setIsAddingVillage(false);
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 3000);
   };
 
-  const handleRemoveVillage = (key: string) => {
-    deleteIdentityVillage(key);
+  const handleRemoveVillage = async (key: string) => {
+    await deleteIdentityFromServer(key);
     const list = listIdentityVillages();
     setVillages(list);
     handleSelectVillage(HQ_IDENTITY_KEY);
@@ -312,17 +334,20 @@ export default function SettingsIdentityPage() {
     e.target.value = "";
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    saveIdentitySettings(form, selectedVillage);
+    setSavingCloud(true);
+    await saveIdentityToServer(form, selectedVillage);
+    setSavingCloud(false);
     setVillages(assignedVillage ? [assignedVillage] : listIdentityVillages());
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 3000);
   };
 
-  const handleReset = () => {
+  const handleReset = async () => {
     const defaults = resetIdentitySettings(selectedVillage);
     setForm(defaults);
+    await saveIdentityToServer(defaults, selectedVillage);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 3000);
   };
@@ -380,10 +405,11 @@ export default function SettingsIdentityPage() {
             <button
               type="submit"
               form="identity-settings-form"
-              className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs rounded-xl shadow-lg transition flex items-center gap-1.5 cursor-pointer"
+              disabled={savingCloud}
+              className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs rounded-xl shadow-lg transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               <Save className="w-4 h-4" />
-              <span>{dict.saveBtn}</span>
+              <span>{savingCloud ? "..." : dict.saveBtn}</span>
             </button>
           </div>
         </div>
@@ -393,18 +419,25 @@ export default function SettingsIdentityPage() {
           <span className="text-xs font-bold text-slate-400 flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5 text-emerald-400" />
             {currentLocale === "ar"
-              ? "الهوية حسب القرية / الشعبة:"
+              ? "الهوية حسب المقر / المدينة / القرية:"
               : currentLocale === "ha"
-                ? "Shaidar Ƙauye / Sashe:"
-                : "Identité par Village / Section :"}
+                ? "Shaidar Hedikwata / Gari / Ƙauye:"
+                : "Identité par Siège / Ville / Village :"}
           </span>
           {villages.map((vKey) => {
             const active = selectedVillage === vKey;
             const label = vKey === HQ_IDENTITY_KEY ? HQ_IDENTITY_LABEL : vKey;
+            const vSettings = loadIdentitySettings(vKey);
+            const scopeBadge =
+              vSettings.scopeType === "SIEGE"
+                ? "Siège"
+                : vSettings.scopeType === "CITY"
+                  ? "Ville"
+                  : "Village";
             return (
               <div
                 key={vKey}
-                className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                   active
                     ? "bg-emerald-600 text-white border-emerald-500 shadow"
                     : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600"
@@ -413,14 +446,21 @@ export default function SettingsIdentityPage() {
                 <button
                   type="button"
                   onClick={() => handleSelectVillage(vKey)}
-                  className="cursor-pointer"
+                  className="cursor-pointer flex items-center gap-1.5"
                 >
-                  {label}
+                  <span
+                    className={`text-[9px] px-1.5 py-0.5 rounded-md font-extrabold ${
+                      active ? "bg-black/20 text-white" : "bg-slate-800 text-emerald-400"
+                    }`}
+                  >
+                    {scopeBadge}
+                  </span>
+                  <span>{label}</span>
                 </button>
                 {isAdmin && vKey !== HQ_IDENTITY_KEY && (
                   <button
                     type="button"
-                    onClick={() => handleRemoveVillage(vKey)}
+                    onClick={() => void handleRemoveVillage(vKey)}
                     className="ms-1 text-slate-300 hover:text-rose-300 cursor-pointer"
                     title="Delete"
                   >
@@ -439,27 +479,60 @@ export default function SettingsIdentityPage() {
               <Plus className="w-3.5 h-3.5" />
               <span>
                 {currentLocale === "ar"
-                  ? "إضافة قرية"
+                  ? "إضافة مقر / مدينة / قرية"
                   : currentLocale === "ha"
-                    ? "Ƙara ƙauye"
-                    : "Ajouter village"}
+                    ? "Ƙara Hedikwata / Gari / Ƙauye"
+                    : "Ajouter Siège / Ville / Village"}
               </span>
             </button>
           )}
+          {isAdmin && (
+            <Link
+              href="/access-control"
+              className="ms-auto px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>
+                {currentLocale === "ar"
+                  ? "صلاحيات المستخدمين (RBAC)"
+                  : currentLocale === "ha"
+                    ? "Izinin Masu Amfani"
+                    : "Permissions Utilisateurs"}
+              </span>
+            </Link>
+          )}
           {isAdmin && isAddingVillage && (
-            <form onSubmit={handleCreateVillage} className="flex items-center gap-2">
+            <form onSubmit={handleCreateVillage} className="w-full pt-2 mt-1 border-t border-slate-800 flex flex-wrap items-center gap-2">
+              <select
+                value={newScopeType}
+                onChange={(e) => setNewScopeType(e.target.value as IdentityScopeType)}
+                className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-emerald-300 font-bold"
+              >
+                <option value="SIEGE">Siège / مقر</option>
+                <option value="CITY">Ville / مدينة</option>
+                <option value="VILLAGE">Village / قرية</option>
+              </select>
               <input
                 type="text"
+                required
                 value={newVillageName}
                 onChange={(e) => setNewVillageName(e.target.value)}
-                placeholder="madarounfa Siège..."
-                className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                placeholder="madarounfa Siège / Tessaoua..."
+                className="flex-1 min-w-[180px] bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+              />
+              <input
+                type="text"
+                value={newScopeCity}
+                onChange={(e) => setNewScopeCity(e.target.value)}
+                placeholder="Ville / Région (Maradi)"
+                className="w-40 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
               />
               <button
                 type="submit"
-                className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                disabled={savingCloud}
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
               >
-                OK
+                {currentLocale === "ar" ? "إنشاء وحفظ" : "Créer"}
               </button>
               <button
                 type="button"
