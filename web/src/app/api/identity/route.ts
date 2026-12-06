@@ -218,6 +218,9 @@ export async function POST(req: NextRequest) {
     const requestedKey = normalizeVillageKey(
       String(parsed.data.villageKey || parsed.data.villageName || "")
     );
+    const previousKey = parsed.data.previousVillageKey
+      ? normalizeVillageKey(String(parsed.data.previousVillageKey))
+      : null;
 
     if (!isAdmin) {
       const assigned = (village || "").trim().toLowerCase();
@@ -255,7 +258,10 @@ export async function POST(req: NextRequest) {
       try {
         const p = JSON.parse(row.payload) as Record<string, unknown>;
         const pKey = normalizeVillageKey(String(p.villageKey || p.villageName || ""));
-        if (pKey.toLowerCase() === requestedKey.toLowerCase()) {
+        if (
+          pKey.toLowerCase() === requestedKey.toLowerCase() ||
+          (previousKey && pKey.toLowerCase() === previousKey.toLowerCase())
+        ) {
           matchingRowId = row.id;
           break;
         }

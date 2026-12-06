@@ -22,6 +22,7 @@ import {
   Plus,
   KeyRound,
   Search,
+  Pencil,
 } from "lucide-react";
 import { useLocale } from "@/lib/locale-context";
 import { Locale } from "@/lib/i18n";
@@ -231,6 +232,7 @@ export default function SettingsIdentityPage() {
   const [newVillageName, setNewVillageName] = useState("");
   const [newScopeType, setNewScopeType] = useState<IdentityScopeType>("SIEGE");
   const [newScopeCity, setNewScopeCity] = useState("Maradi");
+  const [editingVillageKey, setEditingVillageKey] = useState<string | null>(null);
   const [isAddingVillage, setIsAddingVillage] = useState(false);
   const [savingCloud, setSavingCloud] = useState(false);
   const [printOrientation, setPrintOrientation] = useState<
@@ -298,22 +300,44 @@ export default function SettingsIdentityPage() {
     e.preventDefault();
     const clean = newVillageName.trim();
     if (!clean) return;
-    const nextSettings = buildVillageDefaultSettings(
-      clean,
-      newScopeType,
-      newScopeCity.trim() || "Maradi"
-    );
+    const cityVal = newScopeCity.trim() || "Maradi";
+
+    let nextSettings: IdentitySettings;
+    if (editingVillageKey) {
+      const prevSettings = loadIdentitySettings(editingVillageKey);
+      nextSettings = {
+        ...prevSettings,
+        scopeType: newScopeType,
+        city: cityVal,
+        coordinationName: clean,
+        footerMention: `Document officiel — ${clean} (Ihya'ous Sounnah)`,
+      };
+    } else {
+      nextSettings = buildVillageDefaultSettings(clean, newScopeType, cityVal);
+    }
+
     setSavingCloud(true);
-    await saveIdentityToServer(nextSettings, clean);
+    await saveIdentityToServer(nextSettings, clean, editingVillageKey);
     setSavingCloud(false);
     setVillages(listIdentityVillages());
     handleSelectVillage(clean);
+    setEditingVillageKey(null);
     setNewVillageName("");
-    setNewScopeType("VILLAGE");
+    setNewScopeType("SIEGE");
     setNewScopeCity("Maradi");
     setIsAddingVillage(false);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 3000);
+  };
+
+  const handleStartEditVillage = (vKey: string) => {
+    if (vKey === HQ_IDENTITY_KEY) return;
+    const vSettings = loadIdentitySettings(vKey);
+    setEditingVillageKey(vKey);
+    setNewVillageName(vKey);
+    setNewScopeType(vSettings.scopeType || "SIEGE");
+    setNewScopeCity(vSettings.city || "Maradi");
+    setIsAddingVillage(true);
   };
 
   const handleRemoveVillage = async (key: string) => {
@@ -521,7 +545,19 @@ export default function SettingsIdentityPage() {
               {isAdmin && (
                 <button
                   type="button"
-                  onClick={() => setIsAddingVillage((v) => !v)}
+                  onClick={() => {
+                    if (isAddingVillage) {
+                      setIsAddingVillage(false);
+                      setEditingVillageKey(null);
+                      setNewVillageName("");
+                    } else {
+                      setEditingVillageKey(null);
+                      setNewVillageName("");
+                      setNewScopeType("SIEGE");
+                      setNewScopeCity("Maradi");
+                      setIsAddingVillage(true);
+                    }
+                  }}
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
                 >
                   <Plus className="w-4 h-4" />
@@ -574,7 +610,11 @@ export default function SettingsIdentityPage() {
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setIsAddingVillage(false)}
+                    onClick={() => {
+                      setIsAddingVillage(false);
+                      setEditingVillageKey(null);
+                      setNewVillageName("");
+                    }}
                     className="px-3.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
                   >
                     {currentLocale === "ar" ? "إلغاء" : "Annuler"}
@@ -584,7 +624,13 @@ export default function SettingsIdentityPage() {
                     disabled={savingCloud}
                     className="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
                   >
-                    {currentLocale === "ar" ? "إنشاء وحفظ" : "Créer"}
+                    {editingVillageKey
+                      ? currentLocale === "ar"
+                        ? "تحديث وحفظ"
+                        : "Mettre à jour"
+                      : currentLocale === "ar"
+                        ? "إنشاء وحفظ"
+                        : "Créer"}
                   </button>
                 </div>
               </form>
@@ -682,14 +728,24 @@ export default function SettingsIdentityPage() {
                         <div className="text-xs font-black text-white truncate">{label}</div>
                       </button>
                       {isAdmin && vKey !== HQ_IDENTITY_KEY && (
-                        <button
-                          type="button"
-                          onClick={() => void handleRemoveVillage(vKey)}
-                          className="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 cursor-pointer shrink-0"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditVillage(vKey)}
+                            className="p-1.5 rounded-lg bg-slate-900 hover:bg-cyan-950/60 text-slate-400 hover:text-cyan-300 cursor-pointer"
+                            title={currentLocale === "ar" ? "تعديل" : "Modifier"}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoveVillage(vKey)}
+                            className="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 cursor-pointer"
+                            title={currentLocale === "ar" ? "حذف" : "Supprimer"}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       )}
                     </div>
                   );

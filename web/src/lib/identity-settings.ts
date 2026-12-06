@@ -312,15 +312,28 @@ export async function syncIdentitiesFromServer(): Promise<{
 
 export async function saveIdentityToServer(
   settings: IdentitySettings,
-  villageKey?: string | null
+  villageKey?: string | null,
+  previousVillageKey?: string | null
 ): Promise<boolean> {
   const key = normalizeVillageKey(villageKey ?? getActiveIdentityVillage());
-  saveIdentitySettings(settings, key);
+  const prevKey = previousVillageKey ? normalizeVillageKey(previousVillageKey) : null;
+  if (prevKey && prevKey !== key && typeof window !== "undefined") {
+    const profiles = readAllVillageProfiles();
+    delete profiles[prevKey];
+    profiles[key] = settings;
+    writeAllVillageProfiles(profiles);
+    if (getActiveIdentityVillage() === prevKey) {
+      setActiveIdentityVillage(key);
+    }
+  } else {
+    saveIdentitySettings(settings, key);
+  }
   try {
     const res = await fetch("/api/identity", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        ...(prevKey && prevKey !== key ? { previousVillageKey: prevKey } : {}),
         villageKey: key,
         villageName: key === HQ_IDENTITY_KEY ? HQ_IDENTITY_LABEL : key,
         ...settings,
