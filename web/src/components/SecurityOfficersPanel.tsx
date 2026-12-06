@@ -22,11 +22,17 @@ import {
   ShieldAlert,
   Clock,
   Camera,
+  Download,
+  LayoutGrid,
+  Table2,
+  QrCode,
+  Users,
 } from "lucide-react";
 import { useLocale } from "@/lib/locale-context";
 import type { Locale } from "@/lib/i18n";
 import { compressCoverImage } from "@/lib/library-file-store";
 import { PrintLetterhead } from "@/components/PrintLetterhead";
+import { MARADI_LOCALITES } from "@/lib/maradi-localities";
 
 export interface SecurityOfficer {
   id: string;
@@ -246,6 +252,10 @@ export default function SecurityOfficersPanel() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [cityVillageFilter, setCityVillageFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "ON_LEAVE" | "SUSPENDED">("ALL");
+  const [shiftFilter, setShiftFilter] = useState<"ALL" | "DAY" | "NIGHT" | "ROTATING">("ALL");
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+  const [badgeOfficer, setBadgeOfficer] = useState<SecurityOfficer | null>(null);
 
   // Add/Edit Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -426,10 +436,72 @@ export default function SecurityOfficersPanel() {
   const filtered = officers.filter((o) => {
     const locKey = [o.city, o.village].filter(Boolean).join(" — ");
     if (cityVillageFilter !== "ALL" && locKey !== cityVillageFilter) return false;
+    if (statusFilter !== "ALL" && o.status !== statusFilter) return false;
+    if (shiftFilter !== "ALL" && o.shift !== shiftFilter) return false;
     if (!q) return true;
     const hay = `${o.fullName} ${o.badgeNumber} ${o.nationalId} ${o.phone} ${o.city} ${o.village} ${o.assignedMosque} ${o.roleTitle}`.toLowerCase();
     return hay.includes(q);
   });
+
+  const activeCount = officers.filter((o) => o.status === "ACTIVE").length;
+  const nightOrRotCount = officers.filter((o) => o.shift === "NIGHT" || o.shift === "ROTATING").length;
+  const coveredMosquesCount = new Set(officers.map((o) => o.assignedMosque).filter(Boolean)).size;
+
+  const handleQuickStatusToggle = async (o: SecurityOfficer) => {
+    const order: Array<"ACTIVE" | "ON_LEAVE" | "SUSPENDED"> = ["ACTIVE", "ON_LEAVE", "SUSPENDED"];
+    const nextStatus = order[(order.indexOf(o.status) + 1) % order.length];
+    const res = await fetch("/api/security/officers", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...o, status: nextStatus }),
+    });
+    if (res.ok) {
+      await fetchOfficers();
+    }
+  };
+
+  const handleExportCsv = () => {
+    const headers = [
+      "Badge",
+      "FullName",
+      "Role",
+      "CNI",
+      "BloodGroup",
+      "Phone",
+      "EmergencyPhone",
+      "City",
+      "Village",
+      "Mosque",
+      "Shift",
+      "Status",
+      "JoinDate",
+    ];
+    const rows = filtered.map((o) => [
+      o.badgeNumber,
+      o.fullName,
+      o.roleTitle,
+      o.nationalId,
+      o.bloodGroup,
+      o.phone,
+      o.emergencyPhone,
+      o.city,
+      o.village,
+      o.assignedMosque,
+      o.shift,
+      o.status,
+      o.joinDate,
+    ]);
+    const csv = [headers, ...rows]
+      .map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "agaji-security-officers.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const shiftLabel = (s: string) =>
     s === "NIGHT" ? d.nightShift : s === "ROTATING" ? d.rotShift : d.dayShift;
@@ -454,18 +526,84 @@ export default function SecurityOfficersPanel() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={openAdd}
-          className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-black text-xs rounded-xl shadow-lg flex items-center gap-2 cursor-pointer self-start lg:self-auto"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>{d.addOfficer}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl border border-slate-700 flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-4 h-4 text-emerald-400" />
+            <span>CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl border border-slate-700 flex items-center gap-1.5 cursor-pointer"
+          >
+            <Printer className="w-4 h-4 text-sky-400" />
+            <span>{currentLocale === "ar" ? "طباعة السجل" : "Imprimer"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={openAdd}
+            className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-black text-xs rounded-xl shadow-lg flex items-center gap-2 cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>{d.addOfficer}</span>
+          </button>
+        </div>
       </div>
 
-      {/* Search + City/Village Filter (for ADMIN) */}
-      <div className="print:hidden flex flex-col sm:flex-row gap-3">
+      {/* Live KPI Command Strip */}
+      <div className="print:hidden grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-slate-900/75 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] text-slate-400 font-bold">
+              {currentLocale === "ar" ? "إجمالي رجال الأمن" : "Total Agents"}
+            </div>
+            <div className="text-2xl font-black text-white mt-0.5">{officers.length}</div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+            <Users className="w-5 h-5" />
+          </div>
+        </div>
+        <div className="bg-slate-900/75 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] text-slate-400 font-bold">{d.active}</div>
+            <div className="text-2xl font-black text-emerald-400 mt-0.5">{activeCount}</div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+        <div className="bg-slate-900/75 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] text-slate-400 font-bold">
+              {currentLocale === "ar" ? "ليلي / 24 ساعة" : "Nuit / 24h"}
+            </div>
+            <div className="text-2xl font-black text-amber-400 mt-0.5">{nightOrRotCount}</div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+            <Clock className="w-5 h-5" />
+          </div>
+        </div>
+        <div className="bg-slate-900/75 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] text-slate-400 font-bold">
+              {currentLocale === "ar" ? "المساجد والمقرات المغطاة" : "Mosquées / Zones"}
+            </div>
+            <div className="text-2xl font-black text-purple-400 mt-0.5">
+              {coveredMosquesCount || scopeOptions.length}
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400">
+            <Building2 className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
+      {/* Advanced Search, Multi-Filter & View Switcher */}
+      <div className="print:hidden flex flex-col lg:flex-row gap-2.5">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-500 absolute top-3 start-3.5" />
           <input
@@ -476,29 +614,164 @@ export default function SecurityOfficersPanel() {
             className="w-full bg-slate-900 border border-slate-800 rounded-xl py-2.5 ps-10 pe-4 text-xs text-white focus:border-emerald-500 focus:outline-none"
           />
         </div>
-        {isAdmin && scopeOptions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
           <select
-            value={cityVillageFilter}
-            onChange={(e) => setCityVillageFilter(e.target.value)}
-            className="bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+            className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white"
           >
-            <option value="ALL">{d.filterAllCities}</option>
-            {scopeOptions.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
+            <option value="ALL">{currentLocale === "ar" ? "كل الحالات" : "Tous statuts"}</option>
+            <option value="ACTIVE">{d.active}</option>
+            <option value="ON_LEAVE">{d.onLeave}</option>
+            <option value="SUSPENDED">{d.suspended}</option>
           </select>
-        )}
+          <select
+            value={shiftFilter}
+            onChange={(e) => setShiftFilter(e.target.value as typeof shiftFilter)}
+            className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white"
+          >
+            <option value="ALL">{currentLocale === "ar" ? "كل الورديات" : "Tous régimes"}</option>
+            <option value="DAY">{d.dayShift}</option>
+            <option value="NIGHT">{d.nightShift}</option>
+            <option value="ROTATING">{d.rotShift}</option>
+          </select>
+          {isAdmin && scopeOptions.length > 0 && (
+            <select
+              value={cityVillageFilter}
+              onChange={(e) => setCityVillageFilter(e.target.value)}
+              className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white"
+            >
+              <option value="ALL">{d.filterAllCities}</option>
+              {scopeOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="inline-flex rounded-xl bg-slate-900 border border-slate-800 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className={`p-1.5 rounded-lg cursor-pointer ${
+                viewMode === "cards" ? "bg-emerald-600 text-white" : "text-slate-400"
+              }`}
+              title="Cards"
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={`p-1.5 rounded-lg cursor-pointer ${
+                viewMode === "table" ? "bg-emerald-600 text-white" : "text-slate-400"
+              }`}
+              title="Table"
+            >
+              <Table2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Officers Cards Grid */}
+      {/* Officers Cards / Table View */}
       {loading ? (
         <div className="print:hidden py-10 text-center text-xs text-slate-400">...</div>
       ) : filtered.length === 0 ? (
         <div className="print:hidden bg-slate-900/70 border border-slate-800 rounded-2xl p-10 text-center space-y-2">
           <ShieldAlert className="w-10 h-10 text-slate-600 mx-auto" />
           <p className="text-xs text-slate-400">{d.noOfficers}</p>
+        </div>
+      ) : viewMode === "table" ? (
+        <div className="print:hidden bg-slate-900/80 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-slate-950/80 text-slate-400 border-b border-slate-800">
+                  <th className="py-3 px-4 text-start">{d.badgeNumber}</th>
+                  <th className="py-3 px-4 text-start">{d.fullName}</th>
+                  <th className="py-3 px-4 text-start">{d.city} / {d.village}</th>
+                  <th className="py-3 px-4 text-start">{d.phone}</th>
+                  <th className="py-3 px-4 text-start">{d.shift}</th>
+                  <th className="py-3 px-4 text-start">{d.status}</th>
+                  <th className="py-3 px-4 text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {filtered.map((o) => (
+                  <tr key={o.id} className="hover:bg-slate-800/30">
+                    <td className="py-3 px-4 font-mono font-bold text-emerald-400">{o.badgeNumber}</td>
+                    <td className="py-3 px-4">
+                      <div className="font-bold text-white">{o.fullName}</div>
+                      <div className="text-[10px] text-sky-400">{o.roleTitle}</div>
+                    </td>
+                    <td className="py-3 px-4 text-slate-300">
+                      {[o.city, o.village].filter(Boolean).join(" — ")}
+                    </td>
+                    <td className="py-3 px-4">
+                      {o.phone ? (
+                        <a href={`tel:${o.phone}`} className="text-sky-300 font-bold hover:underline">
+                          {o.phone}
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-amber-300 font-semibold">{shiftLabel(o.shift)}</td>
+                    <td className="py-3 px-4">
+                      <button
+                        type="button"
+                        onClick={() => void handleQuickStatusToggle(o)}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
+                          o.status === "ACTIVE"
+                            ? "bg-emerald-500/15 text-emerald-400"
+                            : o.status === "ON_LEAVE"
+                              ? "bg-amber-500/15 text-amber-400"
+                              : "bg-rose-500/15 text-rose-400"
+                        }`}
+                      >
+                        {statusLabel(o.status)}
+                      </button>
+                    </td>
+                    <td className="py-3 px-4 text-end">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setBadgeOfficer(o)}
+                          className="p-1.5 rounded-lg bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 cursor-pointer"
+                          title="Badge ID"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDossierOfficer(o)}
+                          className="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
+                          title={d.generateForm}
+                        >
+                          <FileBadge2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEdit(o)}
+                          className="p-1.5 rounded-lg bg-slate-800 text-sky-400 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(o)}
+                          className="p-1.5 rounded-lg bg-rose-950/40 text-rose-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
         <div className="print:hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -593,6 +866,14 @@ export default function SecurityOfficersPanel() {
                 >
                   <FileBadge2 className="w-3.5 h-3.5" />
                   <span>{d.generateForm}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBadgeOfficer(o)}
+                  title={currentLocale === "ar" ? "بطاقة مهنية (Badge)" : "Badge ID"}
+                  className="p-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 cursor-pointer"
+                >
+                  <QrCode className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
@@ -758,10 +1039,16 @@ export default function SecurityOfficersPanel() {
                   <input
                     type="text"
                     readOnly={!isAdmin && Boolean(assignedVillage)}
+                    list="agaji-localites-list"
                     value={!isAdmin && assignedVillage ? assignedVillage : village}
                     onChange={(e) => setVillage(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white read-only:opacity-70"
                   />
+                  <datalist id="agaji-localites-list">
+                    {MARADI_LOCALITES.map((loc) => (
+                      <option key={loc} value={`${loc} Siège`} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="text-slate-300 font-bold block mb-1">{d.assignedMosque}</label>
@@ -1027,6 +1314,136 @@ export default function SecurityOfficersPanel() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* PROFESSIONAL AGAJI ID BADGE MODAL */}
+      {badgeOfficer && (
+        <div className="fixed inset-0 z-50 bg-slate-950/90 print:bg-white print:static flex items-center justify-center p-4">
+          <div className="bg-white text-slate-900 rounded-3xl print:rounded-xl max-w-sm w-full overflow-hidden shadow-2xl border-2 border-emerald-700">
+            <div className="print:hidden flex items-center justify-between px-4 py-2.5 bg-slate-100 border-b border-slate-200">
+              <span className="text-xs font-black text-emerald-800 flex items-center gap-1.5">
+                <QrCode className="w-4 h-4" />
+                {currentLocale === "ar" ? "البطاقة المهنية للأمن" : "Carte Professionnelle AGAJI"}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{d.printForm}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBadgeOfficer(null)}
+                  className="p-1 rounded-lg bg-slate-200 text-slate-700 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-700 text-white p-4 text-center">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">
+                Ihya&apos;ous Sounnah — Niger
+              </div>
+              <div className="text-sm font-black mt-0.5">
+                CELLULE DE SÉCURITÉ AGAJI
+              </div>
+              <div className="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-mono font-bold">
+                {badgeOfficer.badgeNumber}
+              </div>
+            </div>
+
+            <div className="p-5 text-center space-y-3">
+              <div className="w-24 h-28 mx-auto rounded-2xl overflow-hidden border-2 border-emerald-700 bg-slate-100 flex items-center justify-center shadow">
+                {badgeOfficer.photoData ? (
+                  <img
+                    src={badgeOfficer.photoData}
+                    alt={badgeOfficer.fullName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <ShieldCheck className="w-10 h-10 text-emerald-700" />
+                )}
+              </div>
+              <div>
+                <h4 className="text-base font-black text-slate-900">{badgeOfficer.fullName}</h4>
+                <p className="text-xs font-bold text-emerald-700">{badgeOfficer.roleTitle}</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {[badgeOfficer.city, badgeOfficer.village].filter(Boolean).join(" — ")}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-[11px] text-start bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                <div>
+                  <span className="text-slate-400 block text-[9px]">CNI</span>
+                  <span className="font-mono font-bold">{badgeOfficer.nationalId || "—"}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[9px]">{d.bloodGroup}</span>
+                  <span className="font-black text-rose-600">{badgeOfficer.bloodGroup || "—"}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[9px]">{d.phone}</span>
+                  <span className="font-bold">{badgeOfficer.phone || "—"}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[9px]">{d.shift}</span>
+                  <span className="font-bold">{shiftLabel(badgeOfficer.shift)}</span>
+                </div>
+              </div>
+
+              {badgeOfficer.assignedMosque && (
+                <div className="text-[11px] font-bold text-slate-700 bg-emerald-50 border border-emerald-200 rounded-xl py-1.5 px-3">
+                  {badgeOfficer.assignedMosque}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PRINTABLE FULL ROSTER (only when printing full table without modal open) */}
+      {!dossierOfficer && !badgeOfficer && (
+        <div className="hidden print:block space-y-4">
+          <PrintLetterhead
+            title={d.title}
+            subtitle={d.dossierSubtitle}
+            village={isAdmin ? cityVillageFilter === "ALL" ? d.filterAllCities : cityVillageFilter : assignedVillage || ""}
+            badge={`${filtered.length} AGAJI`}
+            locale={currentLocale}
+          />
+          <table className="w-full text-[11px] border-collapse border border-slate-300">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-300 p-1.5 text-start">{d.badgeNumber}</th>
+                <th className="border border-slate-300 p-1.5 text-start">{d.fullName}</th>
+                <th className="border border-slate-300 p-1.5 text-start">{d.nationalId}</th>
+                <th className="border border-slate-300 p-1.5 text-start">{d.bloodGroup}</th>
+                <th className="border border-slate-300 p-1.5 text-start">{d.phone}</th>
+                <th className="border border-slate-300 p-1.5 text-start">{d.city} / {d.village}</th>
+                <th className="border border-slate-300 p-1.5 text-start">{d.shift}</th>
+                <th className="border border-slate-300 p-1.5 text-start">{d.status}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((o) => (
+                <tr key={o.id}>
+                  <td className="border border-slate-300 p-1.5 font-mono">{o.badgeNumber}</td>
+                  <td className="border border-slate-300 p-1.5 font-bold">{o.fullName}</td>
+                  <td className="border border-slate-300 p-1.5 font-mono">{o.nationalId || "—"}</td>
+                  <td className="border border-slate-300 p-1.5 font-bold">{o.bloodGroup || "—"}</td>
+                  <td className="border border-slate-300 p-1.5">{o.phone || "—"}</td>
+                  <td className="border border-slate-300 p-1.5">{[o.city, o.village].filter(Boolean).join(" — ")}</td>
+                  <td className="border border-slate-300 p-1.5">{shiftLabel(o.shift)}</td>
+                  <td className="border border-slate-300 p-1.5">{statusLabel(o.status)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
