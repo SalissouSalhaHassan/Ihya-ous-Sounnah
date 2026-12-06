@@ -33,6 +33,7 @@ import type { Locale } from "@/lib/i18n";
 import { compressCoverImage } from "@/lib/library-file-store";
 import { PrintLetterhead } from "@/components/PrintLetterhead";
 import { MARADI_LOCALITES } from "@/lib/maradi-localities";
+import { useIdentitySettings } from "@/lib/identity-settings";
 
 export interface SecurityOfficer {
   id: string;
@@ -245,6 +246,7 @@ const DICT: Record<
 export default function SecurityOfficersPanel() {
   const { currentLocale } = useLocale();
   const d = DICT[currentLocale] || DICT.ar;
+  const identity = useIdentitySettings();
 
   const [officers, setOfficers] = useState<SecurityOfficer[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -1319,8 +1321,8 @@ export default function SecurityOfficersPanel() {
 
       {/* PROFESSIONAL AGAJI ID BADGE MODAL */}
       {badgeOfficer && (
-        <div className="fixed inset-0 z-50 bg-slate-950/90 print:bg-white print:static flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-3xl print:rounded-xl max-w-sm w-full overflow-hidden shadow-2xl border-2 border-emerald-700">
+        <div className="fixed inset-0 z-50 bg-slate-950/90 print:bg-white print:static flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white text-slate-900 rounded-3xl print:rounded-xl max-w-md w-full overflow-hidden shadow-2xl border-2 border-emerald-700 my-auto">
             <div className="print:hidden flex items-center justify-between px-4 py-2.5 bg-slate-100 border-b border-slate-200">
               <span className="text-xs font-black text-emerald-800 flex items-center gap-1.5">
                 <QrCode className="w-4 h-4" />
@@ -1345,62 +1347,123 @@ export default function SecurityOfficersPanel() {
               </div>
             </div>
 
-            <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-700 text-white p-4 text-center">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">
-                Ihya&apos;ous Sounnah — Niger
+            {/* Card Header with Official Logo */}
+            <div className="bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-800 text-white p-4 flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-white p-1 shrink-0 shadow flex items-center justify-center overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={identity.logoUrl || "/images/official-logo-watermark.jpg"}
+                  alt={identity.organizationName}
+                  className="w-full h-full object-contain"
+                />
               </div>
-              <div className="text-sm font-black mt-0.5">
-                CELLULE DE SÉCURITÉ AGAJI
-              </div>
-              <div className="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-mono font-bold">
-                {badgeOfficer.badgeNumber}
+              <div className="flex-1 min-w-0 text-start">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-200 truncate">
+                  {identity.organizationName} — {identity.coordinationName}
+                </div>
+                <div className="text-sm font-black leading-tight">
+                  CELLULE DE SÉCURITÉ AGAJI
+                </div>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-mono font-bold">
+                    {badgeOfficer.badgeNumber}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 text-[9.5px] font-bold">
+                    {statusLabel(badgeOfficer.status)}
+                  </span>
+                </div>
               </div>
             </div>
 
-            <div className="p-5 text-center space-y-3">
-              <div className="w-24 h-28 mx-auto rounded-2xl overflow-hidden border-2 border-emerald-700 bg-slate-100 flex items-center justify-center shadow">
-                {badgeOfficer.photoData ? (
-                  <img
-                    src={badgeOfficer.photoData}
-                    alt={badgeOfficer.fullName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <ShieldCheck className="w-10 h-10 text-emerald-700" />
-                )}
-              </div>
-              <div>
-                <h4 className="text-base font-black text-slate-900">{badgeOfficer.fullName}</h4>
-                <p className="text-xs font-bold text-emerald-700">{badgeOfficer.roleTitle}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  {[badgeOfficer.city, badgeOfficer.village].filter(Boolean).join(" — ")}
-                </p>
+            {/* Card Body with Centered Logo Watermark Background */}
+            <div className="relative overflow-hidden p-5 space-y-3.5">
+              {/* Official Logo Watermark Layer Inside Card */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-0"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={identity.logoUrl || "/images/official-logo-watermark.jpg"}
+                  alt=""
+                  className="w-60 h-60 object-contain opacity-[0.12]"
+                />
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-[11px] text-start bg-slate-50 p-3 rounded-2xl border border-slate-200">
-                <div>
-                  <span className="text-slate-400 block text-[9px]">CNI</span>
-                  <span className="font-mono font-bold">{badgeOfficer.nationalId || "—"}</span>
+              <div className="relative z-10 text-center space-y-3">
+                <div className="w-24 h-28 mx-auto rounded-2xl overflow-hidden border-2 border-emerald-700 bg-white flex items-center justify-center shadow-md">
+                  {badgeOfficer.photoData ? (
+                    <img
+                      src={badgeOfficer.photoData}
+                      alt={badgeOfficer.fullName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <ShieldCheck className="w-10 h-10 text-emerald-700" />
+                  )}
                 </div>
+
                 <div>
-                  <span className="text-slate-400 block text-[9px]">{d.bloodGroup}</span>
-                  <span className="font-black text-rose-600">{badgeOfficer.bloodGroup || "—"}</span>
+                  <h4 className="text-base font-black text-slate-900">{badgeOfficer.fullName}</h4>
+                  <p className="text-xs font-bold text-emerald-700">{badgeOfficer.roleTitle}</p>
+                  <p className="text-[11px] text-slate-600 font-semibold mt-0.5">
+                    {[badgeOfficer.city, badgeOfficer.village].filter(Boolean).join(" — ")}
+                  </p>
                 </div>
-                <div>
-                  <span className="text-slate-400 block text-[9px]">{d.phone}</span>
-                  <span className="font-bold">{badgeOfficer.phone || "—"}</span>
+
+                {/* Complete Accurate Personal & Service Data Grid */}
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-start bg-white/85 backdrop-blur-[1px] p-3 rounded-2xl border border-emerald-700/20 shadow-sm">
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold">{d.nationalId}</span>
+                    <span className="font-mono font-bold text-slate-900">{badgeOfficer.nationalId || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold">{d.bloodGroup}</span>
+                    <span className="font-black text-rose-600">{badgeOfficer.bloodGroup || "—"}</span>
+                  </div>
+                  <div className="col-span-2">
+                    <span className="text-slate-400 block text-[9px] font-bold">
+                      {d.birthDate} / {d.birthPlace}
+                    </span>
+                    <span className="font-bold text-slate-800">
+                      {[badgeOfficer.birthDate, badgeOfficer.birthPlace].filter(Boolean).join(" — ") || "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold">{d.phone}</span>
+                    <span className="font-bold text-slate-900">{badgeOfficer.phone || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold">{d.emergencyPhone}</span>
+                    <span className="font-bold text-rose-700">{badgeOfficer.emergencyPhone || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold">{d.shift}</span>
+                    <span className="font-bold text-slate-900">{shiftLabel(badgeOfficer.shift)}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[9px] font-bold">{d.joinDate}</span>
+                    <span className="font-bold text-slate-900">{badgeOfficer.joinDate || "—"}</span>
+                  </div>
+                  <div className="col-span-2 pt-1 border-t border-slate-200/80">
+                    <span className="text-slate-400 block text-[9px] font-bold">{d.assignedMosque}</span>
+                    <span className="font-black text-emerald-800">{badgeOfficer.assignedMosque || "—"}</span>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-slate-400 block text-[9px]">{d.shift}</span>
-                  <span className="font-bold">{shiftLabel(badgeOfficer.shift)}</span>
+
+                {/* Official Legal & Stamp Footer */}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 text-[9.5px] text-slate-500">
+                  <span className="font-bold truncate">{identity.legalRegistration}</span>
+                  {identity.stampUrl && identity.showStampOnPrint && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={identity.stampUrl}
+                      alt="Cachet"
+                      className="h-9 w-auto object-contain opacity-85 shrink-0"
+                    />
+                  )}
                 </div>
               </div>
-
-              {badgeOfficer.assignedMosque && (
-                <div className="text-[11px] font-bold text-slate-700 bg-emerald-50 border border-emerald-200 rounded-xl py-1.5 px-3">
-                  {badgeOfficer.assignedMosque}
-                </div>
-              )}
             </div>
           </div>
         </div>
