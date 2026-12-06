@@ -653,7 +653,7 @@ export default function Bilan2026Page() {
 
   const fetchServerFiches = useCallback(async () => {
     try {
-      const res = await fetch("/api/bilan-2026");
+      const res = await fetch("/api/bilan-2026", { cache: "no-store" });
       if (res.status === 401) {
         setRequiresLogin(true);
         return;
@@ -670,6 +670,10 @@ export default function Bilan2026Page() {
         if (Array.isArray(data.fiches)) {
           setFichesList(data.fiches);
         }
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setSavedNotice(`⚠ ${err.error || `HTTP ${res.status}`}`);
+        setTimeout(() => setSavedNotice(null), 4000);
       }
     } catch {
       // keep offline draft fallback
@@ -785,6 +789,10 @@ export default function Bilan2026Page() {
         await fetchServerFiches();
         setSavedNotice(dict.submittedToast);
         setTimeout(() => setSavedNotice(null), 3000);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setSavedNotice(`⚠ ${err.error || `HTTP ${res.status}`}`);
+        setTimeout(() => setSavedNotice(null), 4500);
       }
     } finally {
       setIsSubmitting(false);

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/infrastructure/supabase/auth";
+import { requireAuth, resolveOrganizationId } from "@/infrastructure/supabase/auth";
 
 export async function GET(req: NextRequest) {
   const auth = await requireAuth(undefined, req);
@@ -49,13 +49,16 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({
-      isAdmin,
-      role,
-      village: village || null,
-      userEmail: user.email,
-      fiches,
-    });
+    return NextResponse.json(
+      {
+        isAdmin,
+        role,
+        village: village || null,
+        userEmail: user.email,
+        fiches,
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 });
   }
@@ -81,11 +84,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let orgId = organizationId;
-    if (!orgId) {
-      const { data: org } = await supabase.from("organizations").select("id").limit(1).single();
-      orgId = org?.id ?? null;
-    }
+    const orgId = organizationId || (await resolveOrganizationId(auth.context));
 
     if (!orgId) {
       return NextResponse.json(

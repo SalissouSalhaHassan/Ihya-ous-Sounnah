@@ -26,6 +26,7 @@ class _Bilan2026ScreenState extends State<Bilan2026Screen> {
   bool _loading = true;
   bool _submitting = false;
   bool _isOffline = false;
+  String? _syncError;
   String _mode = 'display'; // 'display' | 'form'
   String _activeTab = 'structure';
   String _searchQuery = '';
@@ -326,8 +327,31 @@ class _Bilan2026ScreenState extends State<Bilan2026Screen> {
   }
 
   Future<void> _loadBilan() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _syncError = null;
+    });
     final box = Hive.box(OfflineSyncEngine.cacheBoxName);
+
+    // Retry syncing any offline-pending local fiches first
+    final existingCached = (box.get(_cacheKey) as List?) ?? [];
+    final pendingLocal = existingCached
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((e) => e['offlinePending'] == true)
+        .toList();
+
+    for (final p in pendingLocal) {
+      try {
+        final uploadBody = Map<String, dynamic>.from(p);
+        final rawId = (uploadBody['id'] ?? '').toString();
+        if (rawId.startsWith('local_')) uploadBody.remove('id');
+        uploadBody.remove('offlinePending');
+        await ManaraAuthHttp.post('/api/bilan-2026', uploadBody);
+      } catch (_) {
+        // Keep in cache if still offline
+      }
+    }
 
     try {
       final res = await ManaraAuthHttp.get('/api/bilan-2026');
@@ -347,15 +371,20 @@ class _Bilan2026ScreenState extends State<Bilan2026Screen> {
           _userVillage = data['village']?.toString();
           _fiches = parsed;
           _isOffline = false;
+          _syncError = null;
           _loading = false;
           if (!_isAdmin && _userVillage != null && _userVillage!.isNotEmpty) {
             _sectionCtrl.text = _userVillage!;
           }
         });
         return;
+      } else if (res.statusCode == 401) {
+        _syncError = _t('sessionExpired');
+      } else {
+        _syncError = 'HTTP ${res.statusCode}';
       }
     } catch (_) {
-      // Fallback to Hive cache
+      _syncError = _t('syncFailed');
     }
 
     final cached = (box.get(_cacheKey) as List?) ??
@@ -497,14 +526,27 @@ class _Bilan2026ScreenState extends State<Bilan2026Screen> {
 
     final box = Hive.box(OfflineSyncEngine.cacheBoxName);
     bool synced = false;
+    String? errMsg;
 
     try {
       final res = await ManaraAuthHttp.post('/api/bilan-2026', payload);
       if (res.statusCode == 200 || res.statusCode == 201) {
         synced = true;
+      } else if (res.statusCode == 401) {
+        errMsg = _t('sessionExpired');
+      } else {
+        try {
+          final body = jsonDecode(res.body);
+          errMsg = (body is Map && body['error'] != null)
+              ? body['error'].toString()
+              : 'HTTP ${res.statusCode}';
+        } catch (_) {
+          errMsg = 'HTTP ${res.statusCode}';
+        }
       }
     } catch (_) {
       synced = false;
+      errMsg = _t('syncFailed');
     }
 
     if (!synced) {
@@ -525,6 +567,7 @@ class _Bilan2026ScreenState extends State<Bilan2026Screen> {
         setState(() {
           _fiches = updatedList;
           _isOffline = true;
+          _syncError = errMsg;
         });
       }
     } else {
@@ -540,8 +583,11 @@ class _Bilan2026ScreenState extends State<Bilan2026Screen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(_t('bilanSaved'), style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: ManaraColors.emerald,
+        content: Text(
+          synced ? _t('bilanSaved') : (errMsg ?? _t('savedOfflinePending')),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: synced ? ManaraColors.emerald : const Color(0xFFD97706),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -630,7 +676,9 @@ class _Bilan2026ScreenState extends State<Bilan2026Screen> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              _isOffline ? '$label (Offline Cache)' : label,
+              _isOffline
+                  ? '$label (${_syncError ?? "Offline Cache"})'
+                  : label,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
