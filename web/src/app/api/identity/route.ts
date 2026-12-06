@@ -5,6 +5,7 @@ import {
   resolveOrganizationId,
 } from "@/infrastructure/supabase/auth";
 import { cleanString, parseJsonBody } from "@/lib/validation";
+import { OFFICIAL_SIEGE_LOCALITIES } from "@/lib/maradi-localities";
 
 const HQ_IDENTITY_KEY = "__hq__";
 const HQ_IDENTITY_LABEL = "Coordination Régionale de Maradi (Siège)";
@@ -158,6 +159,28 @@ export async function GET(req: NextRequest) {
     // Ensure HQ always exists in list
     if (!byKey.has(HQ_IDENTITY_KEY)) {
       byKey.set(HQ_IDENTITY_KEY, buildIdentityPayload({}, HQ_IDENTITY_KEY));
+    }
+
+    // Ensure all 34 official Maradi LOCALITE Sièges are always available
+    for (const loc of OFFICIAL_SIEGE_LOCALITIES) {
+      const existingMatch = Array.from(byKey.keys()).some(
+        (k) => k.toLowerCase() === loc.villageKey.toLowerCase()
+      );
+      if (!existingMatch) {
+        byKey.set(
+          loc.villageKey,
+          buildIdentityPayload(
+            {
+              villageName: loc.villageName,
+              scopeType: loc.scopeType,
+              city: loc.city,
+              coordinationName: loc.villageName,
+              address: `${loc.city} (NIGER)`,
+            },
+            loc.villageKey
+          )
+        );
+      }
     }
 
     const profiles = Array.from(byKey.values()).sort((a, b) => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { OFFICIAL_SIEGE_LOCALITIES } from "./maradi-localities";
 
 export type IdentityScopeType = "SIEGE" | "CITY" | "VILLAGE";
 
@@ -106,12 +107,32 @@ export function setActiveIdentityVillage(villageKey?: string | null): void {
 
 export function listIdentityVillages(): string[] {
   const profiles = readAllVillageProfiles();
-  const keys = Object.keys(profiles).filter((k) => k !== HQ_IDENTITY_KEY);
-  return [HQ_IDENTITY_KEY, ...keys];
+  const seenLower = new Set<string>([HQ_IDENTITY_KEY]);
+  const ordered: string[] = [HQ_IDENTITY_KEY];
+
+  for (const loc of OFFICIAL_SIEGE_LOCALITIES) {
+    const low = loc.villageKey.toLowerCase();
+    if (!seenLower.has(low)) {
+      seenLower.add(low);
+      // Preserve any existing casing from profiles if saved
+      const savedKey = Object.keys(profiles).find((k) => k.toLowerCase() === low);
+      ordered.push(savedKey || loc.villageKey);
+    }
+  }
+
+  for (const k of Object.keys(profiles)) {
+    const low = k.toLowerCase();
+    if (!seenLower.has(low)) {
+      seenLower.add(low);
+      ordered.push(k);
+    }
+  }
+  return ordered;
 }
 
 export function listIdentityDirectoryItems(): IdentityDirectoryItem[] {
   const profiles = readAllVillageProfiles();
+  const seenLower = new Set<string>([HQ_IDENTITY_KEY]);
   const items: IdentityDirectoryItem[] = [
     {
       villageKey: HQ_IDENTITY_KEY,
@@ -120,8 +141,26 @@ export function listIdentityDirectoryItems(): IdentityDirectoryItem[] {
       city: profiles[HQ_IDENTITY_KEY]?.city || "Maradi",
     },
   ];
+
+  for (const loc of OFFICIAL_SIEGE_LOCALITIES) {
+    const low = loc.villageKey.toLowerCase();
+    if (!seenLower.has(low)) {
+      seenLower.add(low);
+      const savedKey = Object.keys(profiles).find((k) => k.toLowerCase() === low);
+      const saved = savedKey ? profiles[savedKey] : undefined;
+      items.push({
+        villageKey: savedKey || loc.villageKey,
+        villageName: savedKey || loc.villageName,
+        scopeType: saved?.scopeType || "SIEGE",
+        city: saved?.city || loc.city,
+      });
+    }
+  }
+
   for (const [k, v] of Object.entries(profiles)) {
-    if (k === HQ_IDENTITY_KEY) continue;
+    const low = k.toLowerCase();
+    if (seenLower.has(low)) continue;
+    seenLower.add(low);
     const inferredScope: IdentityScopeType =
       v?.scopeType ||
       (k.toLowerCase().includes("siège") || k.toLowerCase().includes("siege")
