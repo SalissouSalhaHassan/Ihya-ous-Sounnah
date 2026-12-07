@@ -1,8 +1,105 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Printer } from "lucide-react";
-import { useIdentitySettings } from "@/lib/identity-settings";
+import { Printer, MapPin, Phone, ShieldCheck } from "lucide-react";
+import { IdentitySettings, useIdentitySettings } from "@/lib/identity-settings";
+
+export function OfficialTextLetterhead({
+  identity,
+  compact = false,
+}: {
+  identity: IdentitySettings;
+  compact?: boolean;
+}) {
+  return (
+    <div
+      className={`w-full bg-white text-slate-900 border-2 border-emerald-700 rounded-xl shadow-sm overflow-hidden ${
+        compact ? "p-2.5" : "p-3.5"
+      }`}
+      dir="ltr"
+    >
+      <div className="flex items-center gap-3 sm:gap-4">
+        {/* Official Crest Logo */}
+        <div
+          className={`shrink-0 flex items-center justify-center bg-white rounded-lg p-1 ${
+            compact ? "w-16 h-16" : "w-20 h-20 sm:w-24 sm:h-24"
+          }`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={identity.logoUrl || "/images/official-logo-watermark.jpg"}
+            alt={identity.organizationName}
+            className="w-full h-full object-contain"
+          />
+        </div>
+
+        {/* Dynamic Official Text Header */}
+        <div className="flex-1 min-w-0 text-center space-y-1">
+          {/* Top Legal Denomination Pill */}
+          <div className="px-3 py-0.5 rounded-full border border-amber-500 bg-gradient-to-r from-amber-50 via-white to-amber-50">
+            <p
+              className={`font-black uppercase tracking-wide text-rose-700 leading-tight ${
+                compact ? "text-[9.5px] sm:text-[10.5px]" : "text-[10.5px] sm:text-xs"
+              }`}
+            >
+              {identity.organizationSubtitle}
+            </p>
+          </div>
+
+          {/* Main Organization Name Banner */}
+          <div className="bg-emerald-900 text-white rounded-md py-0.5 px-3 shadow-inner">
+            <div
+              className={`font-black tracking-wide ${
+                compact ? "text-sm sm:text-base" : "text-base sm:text-lg"
+              }`}
+            >
+              {identity.organizationName}
+            </div>
+          </div>
+
+          {/* Coordination / Siège / Village Box */}
+          <div className="border-2 border-emerald-700 rounded-md py-0.5 px-2.5 bg-emerald-50/50">
+            <div
+              className={`font-black uppercase text-emerald-950 tracking-wide ${
+                compact ? "text-[10.5px] sm:text-xs" : "text-xs sm:text-sm"
+              }`}
+            >
+              {identity.coordinationName}
+            </div>
+          </div>
+
+          {/* Address, Phones, Legal Registration */}
+          <div
+            className={`border border-emerald-700/60 rounded-md px-2.5 py-1 bg-white text-slate-800 space-y-0.5 ${
+              compact ? "text-[8.5px] sm:text-[9.5px]" : "text-[9.5px] sm:text-[10.5px]"
+            }`}
+          >
+            {identity.address && (
+              <div className="font-bold flex items-center justify-center gap-1 flex-wrap">
+                <MapPin className="w-3 h-3 text-emerald-700 shrink-0" />
+                <span>SIÈGE SOCIAL : {identity.address}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-center gap-3 flex-wrap font-semibold">
+              {identity.phone && (
+                <span className="inline-flex items-center gap-1">
+                  <Phone className="w-3 h-3 text-emerald-700 shrink-0" />
+                  <span>Tél : {identity.phone}</span>
+                </span>
+              )}
+              {identity.legalRegistration && (
+                <span className="inline-flex items-center gap-1 font-bold text-emerald-900">
+                  <ShieldCheck className="w-3 h-3 text-emerald-700 shrink-0" />
+                  <span>{identity.legalRegistration}</span>
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 interface PrintLetterheadProps {
   title: string;
@@ -68,16 +165,9 @@ export function PrintLetterhead({
       <style type="text/css" media="print">
         {`@page { size: A4 ${orientation}; margin: 8mm; }`}
       </style>
-      {/* Official Letterhead Banner - preserves exact natural aspect ratio */}
+      {/* Official Dynamic Text-Based Letterhead */}
       <div className={`w-full ${compact || bannerOnly ? "mb-1" : "mb-2"}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={identity.letterheadUrl || "/images/official-letterhead.jpg"}
-          alt={`${identity.organizationName} — ${identity.coordinationName}`}
-          className={`w-full h-auto block mx-auto object-contain ${
-            compact || bannerOnly ? "max-h-28" : "max-h-36"
-          }`}
-        />
+        <OfficialTextLetterhead identity={identity} compact={compact || bannerOnly} />
       </div>
 
       {/* Document Title & Metadata Bar */}

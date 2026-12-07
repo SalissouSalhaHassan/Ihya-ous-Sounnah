@@ -46,6 +46,7 @@ import {
   PrintLetterhead,
   PrintSignatureFooter,
   PrintOrientationControls,
+  OfficialTextLetterhead,
 } from "@/components/PrintLetterhead";
 
 const DICT: Record<
@@ -808,12 +809,7 @@ export default function SettingsIdentityPage() {
                 </div>
               </div>
               <div className="bg-white rounded-xl p-2 border border-slate-700/60 overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={form.letterheadUrl || "/images/official-letterhead.jpg"}
-                  alt="Letterhead Preview"
-                  className="w-full h-auto max-h-28 object-contain mx-auto"
-                />
+                <OfficialTextLetterhead identity={form} compact />
               </div>
             </div>
 
