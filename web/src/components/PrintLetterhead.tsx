@@ -163,7 +163,7 @@ export function PrintLetterhead({
       dir={isRtl ? "rtl" : "ltr"}
     >
       <style type="text/css" media="print">
-        {`@page { size: A4 ${orientation}; margin: 8mm; }`}
+        {`@page { size: A4 ${orientation}; margin: ${bannerOnly ? "5mm" : "7mm"}; }`}
       </style>
       {/* Official Dynamic Text-Based Letterhead */}
       <div className={`w-full ${compact || bannerOnly ? "mb-1" : "mb-2"}`}>

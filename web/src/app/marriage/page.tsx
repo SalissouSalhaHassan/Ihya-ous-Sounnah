@@ -128,7 +128,7 @@ export default function MarriageModule() {
         }`}
       dir={isRtl ? "rtl" : "ltr"}
     >
-      <div className="max-w-5xl print:max-w-none print:w-full mx-auto space-y-6 print:space-y-1.5">
+      <div className="max-w-5xl print:max-w-none print:w-full mx-auto space-y-6 print:space-y-1">
         <PrintLetterhead
           title={dict.title}
           subtitle={
@@ -258,14 +258,14 @@ export default function MarriageModule() {
             /* Certificate Card Preview (Single A4 Page Fit) */
             <div
               dir="rtl"
-              className="print-clean-card relative overflow-hidden bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 print:bg-none print:bg-white border-2 border-emerald-500/40 print:border-2 print:border-emerald-800 rounded-3xl print:rounded-xl p-8 sm:p-10 print:p-3.5 shadow-2xl shadow-emerald-950/50 print:shadow-none"
+              className="print-clean-card relative overflow-hidden bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 print:bg-none print:bg-white border-2 border-emerald-500/40 print:border-2 print:border-emerald-800 rounded-3xl print:rounded-xl p-8 sm:p-10 print:p-2.5 shadow-2xl shadow-emerald-950/50 print:shadow-none"
             >
               {/* Decorative Corner Ornaments (screen only) */}
               <div className="print:hidden absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-bl-full pointer-events-none" />
               <div className="print:hidden absolute bottom-0 left-0 w-32 h-32 bg-rose-500/5 rounded-tr-full pointer-events-none" />
 
               {/* Certificate Header */}
-              <div className="text-center space-y-2.5 print:space-y-1 border-b-2 border-slate-800 print:border-emerald-800/40 pb-6 print:pb-2">
+              <div className="text-center space-y-2.5 print:space-y-0.5 border-b-2 border-slate-800 print:border-emerald-800/40 pb-6 print:pb-1.5">
                 <div className="inline-flex items-center justify-center gap-2 px-5 py-1.5 print:py-0.5 rounded-full bg-emerald-500/10 print:bg-emerald-50 border border-emerald-500/20 print:border-emerald-700/40 text-emerald-400 print:text-emerald-900 text-xs sm:text-sm print:text-[10.5px] font-bold">
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>
@@ -302,9 +302,9 @@ export default function MarriageModule() {
               </div>
 
               {/* Parties Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-6 print:gap-3 py-6 print:py-2.5 border-b border-slate-800 print:border-slate-300">
+              <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-6 print:gap-2.5 py-6 print:py-1.5 border-b border-slate-800 print:border-slate-300">
                 {/* الزوج */}
-                <div className="bg-slate-950/60 print:bg-slate-50/70 p-5 print:p-2.5 rounded-2xl print:rounded-xl border border-slate-800/80 print:border-emerald-700/30 space-y-2 print:space-y-1">
+                <div className="bg-slate-950/60 print:bg-slate-50/70 p-5 print:p-2 rounded-2xl print:rounded-xl border border-slate-800/80 print:border-emerald-700/30 space-y-2 print:space-y-0.5">
                   <div className="flex items-center justify-between gap-2 border-b border-slate-800/60 print:border-slate-200 pb-1.5">
                     <span className="text-xs font-black text-emerald-400 print:text-emerald-900 flex items-center gap-1.5">
                       <User className="w-4 h-4 shrink-0" />
@@ -344,7 +344,7 @@ export default function MarriageModule() {
                 </div>
 
                 {/* الزوجة */}
-                <div className="bg-slate-950/60 print:bg-slate-50/70 p-5 print:p-2.5 rounded-2xl print:rounded-xl border border-slate-800/80 print:border-rose-700/30 space-y-2 print:space-y-1">
+                <div className="bg-slate-950/60 print:bg-slate-50/70 p-5 print:p-2 rounded-2xl print:rounded-xl border border-slate-800/80 print:border-rose-700/30 space-y-2 print:space-y-0.5">
                   <div className="flex items-center justify-between gap-2 border-b border-slate-800/60 print:border-slate-200 pb-1.5">
                     <span className="text-xs font-black text-rose-400 print:text-rose-900 flex items-center gap-1.5">
                       <User className="w-4 h-4 shrink-0" />
@@ -383,7 +383,7 @@ export default function MarriageModule() {
               </div>
 
               {/* Formal Sharia Attestation Paragraph */}
-              <div className="my-4 print:my-2 p-4 print:p-2.5 rounded-2xl bg-emerald-500/5 print:bg-emerald-50/70 border border-emerald-500/20 print:border-emerald-700/30 text-xs sm:text-sm print:text-[11px] leading-relaxed text-slate-200 print:text-slate-800 space-y-1">
+              <div className="my-4 print:my-1.5 p-4 print:p-2 rounded-2xl bg-emerald-500/5 print:bg-emerald-50/70 border border-emerald-500/20 print:border-emerald-700/30 text-xs sm:text-sm print:text-[10.5px] leading-relaxed print:leading-snug text-slate-200 print:text-slate-800 space-y-1 print:space-y-0.5">
                 <p className="font-semibold">
                   الحمد لله الذي أحلّ النكاح وندب إليه، والصلاة والسلام على رسول الله ﷺ. نشهد بأنّ عقد الزواج الشرعي قد انعقد صحيحاً مستوفياً لأركانه وشروطه الشرعية من الإيجاب والقبول بحضور الولي الشرعي{" "}
                   <strong className="text-emerald-300 print:text-emerald-950">{activeContract.guardian_name}</strong>{" "}
@@ -400,9 +400,9 @@ export default function MarriageModule() {
               </div>
 
               {/* Dowry & Witnesses Details */}
-              <div className="grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-4 print:gap-2.5 py-4 print:py-2.5 border-b border-slate-800 print:border-slate-300">
+              <div className="grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-4 print:gap-2 py-4 print:py-1.5 border-b border-slate-800 print:border-slate-300">
                 {/* المهر والصداق */}
-                <div className="bg-slate-950/40 print:bg-slate-50/70 p-4 print:p-2.5 rounded-xl border border-slate-800 print:border-slate-300 space-y-1">
+                <div className="bg-slate-950/40 print:bg-slate-50/70 p-4 print:p-2 rounded-xl border border-slate-800 print:border-slate-300 space-y-1 print:space-y-0.5">
                   <span className="text-xs text-slate-400 print:text-slate-700 font-bold flex items-center gap-1.5">
                     <Coins className="w-3.5 h-3.5 text-amber-400 print:text-amber-700 shrink-0" />
                     <span>الصداق والمهر الشرعي (Mahr)</span>
@@ -424,7 +424,7 @@ export default function MarriageModule() {
                 </div>
 
                 {/* الشاهد الأول */}
-                <div className="bg-slate-950/40 print:bg-slate-50/70 p-4 print:p-2.5 rounded-xl border border-slate-800 print:border-slate-300 space-y-1">
+                <div className="bg-slate-950/40 print:bg-slate-50/70 p-4 print:p-2 rounded-xl border border-slate-800 print:border-slate-300 space-y-1 print:space-y-0.5">
                   <span className="text-xs text-slate-400 print:text-slate-700 font-bold block">
                     الشاهد الأول العدل (Témoin 1)
                   </span>
@@ -437,7 +437,7 @@ export default function MarriageModule() {
                 </div>
 
                 {/* الشاهد الثاني */}
-                <div className="bg-slate-950/40 print:bg-slate-50/70 p-4 print:p-2.5 rounded-xl border border-slate-800 print:border-slate-300 space-y-1">
+                <div className="bg-slate-950/40 print:bg-slate-50/70 p-4 print:p-2 rounded-xl border border-slate-800 print:border-slate-300 space-y-1 print:space-y-0.5">
                   <span className="text-xs text-slate-400 print:text-slate-700 font-bold block">
                     الشاهد الثاني العدل (Témoin 2)
                   </span>
@@ -451,8 +451,8 @@ export default function MarriageModule() {
               </div>
 
               {/* 4-Party Official Signatures Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-3 print:gap-2 py-5 print:py-2.5 border-b border-slate-800 print:border-slate-300 text-center text-xs">
-                <div className="p-2.5 print:p-2 rounded-xl border border-dashed border-slate-700 print:border-slate-400 space-y-8 print:space-y-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-3 print:gap-2 py-5 print:py-1.5 border-b border-slate-800 print:border-slate-300 text-center text-xs print:text-[11px]">
+                <div className="p-2.5 print:p-1.5 rounded-xl border border-dashed border-slate-700 print:border-slate-400 space-y-8 print:space-y-3">
                   <span className="font-bold text-slate-300 print:text-slate-800 block">
                     توقيع الزوج (Époux)
                   </span>
@@ -460,7 +460,7 @@ export default function MarriageModule() {
                     {activeContract.groom_full_name}
                   </span>
                 </div>
-                <div className="p-2.5 print:p-2 rounded-xl border border-dashed border-slate-700 print:border-slate-400 space-y-8 print:space-y-6">
+                <div className="p-2.5 print:p-1.5 rounded-xl border border-dashed border-slate-700 print:border-slate-400 space-y-8 print:space-y-3">
                   <span className="font-bold text-slate-300 print:text-slate-800 block">
                     توقيع الولي (Wali)
                   </span>
@@ -468,7 +468,7 @@ export default function MarriageModule() {
                     {activeContract.guardian_name}
                   </span>
                 </div>
-                <div className="p-2.5 print:p-2 rounded-xl border border-dashed border-slate-700 print:border-slate-400 space-y-8 print:space-y-6">
+                <div className="p-2.5 print:p-1.5 rounded-xl border border-dashed border-slate-700 print:border-slate-400 space-y-8 print:space-y-3">
                   <span className="font-bold text-slate-300 print:text-slate-800 block">
                     توقيع الشاهدين (Témoins)
                   </span>
@@ -476,7 +476,7 @@ export default function MarriageModule() {
                     {activeContract.witness1_name} • {activeContract.witness2_name}
                   </span>
                 </div>
-                <div className="p-2.5 print:p-2 rounded-xl border border-dashed border-emerald-600/50 print:border-emerald-800 space-y-8 print:space-y-6">
+                <div className="p-2.5 print:p-1.5 rounded-xl border border-dashed border-emerald-600/50 print:border-emerald-800 space-y-8 print:space-y-3">
                   <span className="font-bold text-emerald-400 print:text-emerald-900 block">
                     الإمام المأذون (Imam)
                   </span>
@@ -487,13 +487,13 @@ export default function MarriageModule() {
               </div>
 
               {/* Certificate Footer & QR Verification */}
-              <div className="pt-5 print:pt-2.5 flex flex-col md:flex-row print:flex-row items-center justify-between gap-6 print:gap-3">
+              <div className="pt-5 print:pt-2 flex flex-col md:flex-row print:flex-row items-center justify-between gap-6 print:gap-3">
                 <div className="flex items-center gap-4 print:gap-3">
                   <a
                     href={verifyPath}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-24 h-24 print:w-20 print:h-20 bg-white p-1.5 rounded-2xl print:rounded-xl shadow-xl border border-slate-300 flex items-center justify-center hover:scale-105 transition cursor-pointer shrink-0"
+                    className="w-24 h-24 print:w-16 print:h-16 bg-white p-1.5 print:p-1 rounded-2xl print:rounded-xl shadow-xl border border-slate-300 flex items-center justify-center hover:scale-105 transition cursor-pointer shrink-0"
                     title="اضغط للتحقق الفوري من الوثيقة"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
