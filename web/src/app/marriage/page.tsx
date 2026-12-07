@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Plus,
   FileCheck2,
+  Download,
 } from "lucide-react";
 import { useLocale } from "@/lib/locale-context";
 import { MARRIAGE_DICT } from "@/lib/module-i18n";
@@ -127,7 +128,7 @@ export default function MarriageModule() {
         }`}
       dir={isRtl ? "rtl" : "ltr"}
     >
-      <div className="max-w-5xl print:max-w-none print:w-full mx-auto space-y-6 print:space-y-2">
+      <div className="max-w-5xl print:max-w-none print:w-full mx-auto space-y-6 print:space-y-3 print:min-h-[276mm] print:flex print:flex-col print:justify-between">
         <PrintLetterhead
           title={dict.title}
           subtitle={
@@ -185,6 +186,22 @@ export default function MarriageModule() {
                 className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
               />
             </button>
+            {activeContract && (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white text-xs font-black rounded-xl shadow-lg transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>
+                  {currentLocale === "ar"
+                    ? "تنزيل PDF / طباعة الوثيقة"
+                    : currentLocale === "ha"
+                      ? "Sauke PDF / Buga"
+                      : "Télécharger PDF"}
+                </span>
+              </button>
+            )}
             <PrintOrientationControls
               orientation={printOrientation}
               onPrint={handlePrintWithOrientation}
@@ -238,116 +255,123 @@ export default function MarriageModule() {
           </div>
         ) : (
           activeContract && (
-            /* Certificate Card Preview (Print-Clean & Compact 1-Page Official) */
-            <div className="print-clean-card break-inside-avoid relative overflow-hidden bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 print:bg-none print:bg-transparent border-2 border-emerald-500/40 print:border-2 print:border-emerald-700 rounded-3xl print:rounded-xl p-8 sm:p-10 print:p-4 shadow-2xl shadow-emerald-950/50 print:shadow-none">
+            /* Certificate Card Preview (Full A4 1-Page Official Design) */
+            <div
+              dir="rtl"
+              className="print-clean-card break-inside-avoid relative overflow-hidden bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 print:bg-none print:bg-white border-2 border-emerald-500/40 print:border-2 print:border-emerald-800 rounded-3xl print:rounded-xl p-8 sm:p-10 print:p-6 shadow-2xl shadow-emerald-950/50 print:shadow-none print:flex-1 print:flex print:flex-col print:justify-between"
+            >
               {/* Decorative Corner Ornaments (screen only) */}
               <div className="print:hidden absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-bl-full pointer-events-none" />
               <div className="print:hidden absolute bottom-0 left-0 w-32 h-32 bg-rose-500/5 rounded-tr-full pointer-events-none" />
 
               {/* Certificate Header */}
-              <div className="text-center space-y-2 print:space-y-1 border-b border-slate-800 print:border-emerald-700/40 pb-6 print:pb-2.5">
-                <div className="inline-flex items-center justify-center gap-2 px-4 py-1.5 print:py-0.5 rounded-full bg-emerald-500/10 print:bg-emerald-50 border border-emerald-500/20 print:border-emerald-700/40 text-emerald-400 print:text-emerald-800 text-xs print:text-[10.5px] font-semibold mb-1 print:mb-0">
-                  <Sparkles className="w-3.5 h-3.5" />
+              <div className="text-center space-y-2.5 print:space-y-2 border-b-2 border-slate-800 print:border-emerald-800/40 pb-6 print:pb-4">
+                <div className="inline-flex items-center justify-center gap-2 px-5 py-1.5 rounded-full bg-emerald-500/10 print:bg-emerald-50 border border-emerald-500/20 print:border-emerald-700/40 text-emerald-400 print:text-emerald-900 text-xs sm:text-sm print:text-xs font-bold">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>
-                    بسم الله الرحمن الرحيم — وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم
-                    مِّنْ أَنفُسِكُمْ أَزْوَاجًا
+                    بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا
                   </span>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl print:text-lg font-black text-white print:text-slate-900 tracking-wide">
+                <h2 className="text-2xl sm:text-3xl print:text-2xl font-black text-white print:text-slate-950 tracking-wide">
                   وثيقة عقد زواج شرعي إسلامي معتمد
                 </h2>
-                <p className="text-sm print:text-[11px] text-slate-400 print:text-slate-700 font-medium">
-                  Certificat Officiel de Mariage Islamique (Nikah) — Takardar
-                  Shaidar Daurin Aure
+                <p className="text-sm print:text-xs text-slate-400 print:text-slate-700 font-bold">
+                  Certificat Officiel de Mariage Islamique (Nikah) — Takardar Shaidar Daurin Aure
                 </p>
 
-                <div className="flex flex-wrap justify-center items-center gap-5 print:gap-4 text-xs print:text-[11px] text-slate-400 print:text-slate-800 pt-2 print:pt-1">
-                  <span className="flex items-center gap-1.5 font-mono text-emerald-400 print:text-emerald-800 font-bold">
-                    <ShieldCheck className="w-4 h-4" />{" "}
-                    {activeContract.contract_number}
+                <div className="flex flex-wrap justify-center items-center gap-5 print:gap-6 text-xs print:text-xs text-slate-300 print:text-slate-800 pt-2">
+                  <span className="flex items-center gap-1.5 font-mono text-emerald-400 print:text-emerald-900 font-black">
+                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                    <span dir="ltr">{activeContract.contract_number}</span>
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4 text-slate-500 print:text-slate-600" />{" "}
-                    {activeContract.contract_date}
+                  <span className="flex items-center gap-1.5 font-bold">
+                    <Calendar className="w-4 h-4 text-slate-500 print:text-emerald-700 shrink-0" />
+                    <span dir="ltr">{activeContract.contract_date}</span>
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <Building2 className="w-4 h-4 text-slate-500 print:text-slate-600" />{" "}
-                    {activeContract.mosques?.name || "جامع النور الكبير"}
-                    {activeContract.mosques?.city
-                      ? ` (${activeContract.mosques.city})`
-                      : ""}
+                  <span className="flex items-center gap-1.5 font-bold">
+                    <Building2 className="w-4 h-4 text-slate-500 print:text-emerald-700 shrink-0" />
+                    <span>
+                      {activeContract.mosques?.name || "جامع النور الكبير"}
+                      {activeContract.mosques?.city
+                        ? ` (${activeContract.mosques.city})`
+                        : ""}
+                    </span>
                   </span>
                 </div>
               </div>
 
               {/* Parties Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-6 print:gap-2.5 py-6 print:py-2.5 border-b border-slate-800 print:border-slate-300">
+              <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-6 print:gap-4 py-6 print:py-4 border-b border-slate-800 print:border-slate-300">
                 {/* الزوج */}
-                <div className="bg-slate-950/60 print:bg-transparent p-5 print:p-2.5 rounded-2xl print:rounded-lg border border-slate-800/80 print:border-slate-300 space-y-2.5 print:space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs print:text-[11px] font-bold text-emerald-400 print:text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
-                      <User className="w-4 h-4 print:w-3.5 print:h-3.5" /> بيانات الزوج (Époux / Miji)
+                <div className="bg-slate-950/60 print:bg-slate-50/70 p-5 print:p-4 rounded-2xl print:rounded-xl border border-slate-800/80 print:border-emerald-700/30 space-y-2">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-800/60 print:border-slate-200 pb-1.5">
+                    <span className="text-xs font-black text-emerald-400 print:text-emerald-900 flex items-center gap-1.5">
+                      <User className="w-4 h-4 shrink-0" />
+                      <span>بيانات الزوج</span>
+                      <span className="text-[10px] opacity-80 font-semibold">(Époux / Miji)</span>
                     </span>
                     {activeContract.groom_national_id && (
-                      <span className="text-[10px] bg-slate-800 print:bg-slate-100 px-2 py-0.5 rounded text-slate-300 print:text-slate-800 font-mono border print:border-slate-300">
+                      <span dir="ltr" className="text-[10px] bg-slate-800 print:bg-white px-2 py-0.5 rounded text-slate-300 print:text-slate-900 font-mono border print:border-slate-300 font-bold">
                         NNI: {activeContract.groom_national_id}
                       </span>
                     )}
                   </div>
-                  <div className="text-lg print:text-sm font-bold text-white print:text-slate-900">
+                  <div className="text-lg print:text-base font-black text-white print:text-slate-950 pt-0.5">
                     {activeContract.groom_full_name}
                   </div>
-                  <div className="text-xs print:text-[11px] text-slate-400 print:text-slate-700 space-y-0.5">
+                  <div className="text-xs text-slate-400 print:text-slate-700 space-y-1">
                     {activeContract.groom_birth_date && (
                       <div>
-                        تاريخ الميلاد / Né(e) le:{" "}
-                        <strong className="text-slate-200 print:text-slate-900">
+                        تاريخ الميلاد:{" "}
+                        <strong dir="ltr" className="text-slate-200 print:text-slate-900">
                           {activeContract.groom_birth_date}
                         </strong>
                       </div>
                     )}
                     {activeContract.groom_phone && (
                       <div className="flex items-center gap-1.5">
-                        <Phone className="w-3 h-3 text-emerald-400 print:text-emerald-700" />
-                        <span dir="ltr" className="font-mono">
+                        <Phone className="w-3.5 h-3.5 text-emerald-400 print:text-emerald-700 shrink-0" />
+                        <span dir="ltr" className="font-mono font-bold text-slate-200 print:text-slate-900">
                           {activeContract.groom_phone}
                         </span>
                       </div>
                     )}
-                    <p>
-                      الحالة: راشد، كامل الأهلية الشرعية، قبل الزواج برضاه التام.
+                    <p className="font-semibold text-slate-300 print:text-slate-800">
+                      الحالة الشرعية: راشد، كامل الأهلية، قبل الزواج برضاه التام.
                     </p>
                   </div>
                 </div>
 
                 {/* الزوجة */}
-                <div className="bg-slate-950/60 print:bg-transparent p-5 print:p-2.5 rounded-2xl print:rounded-lg border border-slate-800/80 print:border-slate-300 space-y-2.5 print:space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs print:text-[11px] font-bold text-rose-400 print:text-rose-800 uppercase tracking-wider flex items-center gap-1.5">
-                      <User className="w-4 h-4 print:w-3.5 print:h-3.5" /> بيانات الزوجة (Épouse / Mata)
+                <div className="bg-slate-950/60 print:bg-slate-50/70 p-5 print:p-4 rounded-2xl print:rounded-xl border border-slate-800/80 print:border-rose-700/30 space-y-2">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-800/60 print:border-slate-200 pb-1.5">
+                    <span className="text-xs font-black text-rose-400 print:text-rose-900 flex items-center gap-1.5">
+                      <User className="w-4 h-4 shrink-0" />
+                      <span>بيانات الزوجة</span>
+                      <span className="text-[10px] opacity-80 font-semibold">(Épouse / Mata)</span>
                     </span>
                     {activeContract.bride_national_id && (
-                      <span className="text-[10px] bg-slate-800 print:bg-slate-100 px-2 py-0.5 rounded text-slate-300 print:text-slate-800 font-mono border print:border-slate-300">
+                      <span dir="ltr" className="text-[10px] bg-slate-800 print:bg-white px-2 py-0.5 rounded text-slate-300 print:text-slate-900 font-mono border print:border-slate-300 font-bold">
                         NNI: {activeContract.bride_national_id}
                       </span>
                     )}
                   </div>
-                  <div className="text-lg print:text-sm font-bold text-white print:text-slate-900">
+                  <div className="text-lg print:text-base font-black text-white print:text-slate-950 pt-0.5">
                     {activeContract.bride_full_name}
                   </div>
-                  <div className="text-xs print:text-[11px] text-slate-400 print:text-slate-700 space-y-0.5">
+                  <div className="text-xs text-slate-400 print:text-slate-700 space-y-1">
                     {activeContract.bride_birth_date && (
                       <div>
-                        تاريخ الميلاد / Né(e) le:{" "}
-                        <strong className="text-slate-200 print:text-slate-900">
+                        تاريخ الميلاد:{" "}
+                        <strong dir="ltr" className="text-slate-200 print:text-slate-900">
                           {activeContract.bride_birth_date}
                         </strong>
                       </div>
                     )}
-                    <p>
+                    <p className="font-semibold text-slate-300 print:text-slate-800">
                       الولي الشرعي:{" "}
-                      <strong className="text-slate-200 print:text-slate-900">
+                      <strong className="text-white print:text-slate-950">
                         {activeContract.guardian_name}
                       </strong>
                       {activeContract.guardian_relation
@@ -358,65 +382,118 @@ export default function MarriageModule() {
                 </div>
               </div>
 
+              {/* Formal Sharia Attestation Paragraph */}
+              <div className="my-4 print:my-3 p-4 print:p-3.5 rounded-2xl bg-emerald-500/5 print:bg-emerald-50/70 border border-emerald-500/20 print:border-emerald-700/30 text-xs sm:text-sm print:text-xs leading-relaxed text-slate-200 print:text-slate-800 space-y-1">
+                <p className="font-semibold">
+                  الحمد لله الذي أحلّ النكاح وندب إليه، والصلاة والسلام على رسول الله ﷺ. نشهد بأنّ عقد الزواج الشرعي قد انعقد صحيحاً مستوفياً لأركانه وشروطه الشرعية من الإيجاب والقبول بحضور الولي الشرعي{" "}
+                  <strong className="text-emerald-300 print:text-emerald-950">{activeContract.guardian_name}</strong>{" "}
+                  والشاهدين العدلين على كتاب الله وسنّة رسوله ﷺ، بتاريخ{" "}
+                  <strong dir="ltr" className="text-emerald-300 print:text-emerald-950">{activeContract.contract_date}</strong>{" "}
+                  في{" "}
+                  <strong className="text-emerald-300 print:text-emerald-950">
+                    {activeContract.mosques?.name || "المسجد المعتمد"}
+                  </strong>.
+                </p>
+                <p dir="ltr" className="text-[11px] print:text-[10.5px] text-slate-400 print:text-slate-700 italic">
+                  Nous attestons que le présent mariage religieux a été célébré conformément aux prescriptions islamiques, en présence du Wali et des deux témoins cités ci-dessous.
+                </p>
+              </div>
+
               {/* Dowry & Witnesses Details */}
-              <div className="grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-4 print:gap-2.5 py-6 print:py-2.5 border-b border-slate-800 print:border-slate-300">
+              <div className="grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-4 print:gap-3 py-4 print:py-3 border-b border-slate-800 print:border-slate-300">
                 {/* المهر والصداق */}
-                <div className="bg-slate-950/40 print:bg-transparent p-4 print:p-2.5 rounded-xl border border-slate-800 print:border-slate-300">
-                  <span className="text-xs print:text-[11px] text-slate-400 print:text-slate-700 flex items-center gap-1.5 mb-0.5">
-                    <Coins className="w-3.5 h-3.5 text-amber-400 print:text-amber-700" />{" "}
-                    الصداق والمهر الشرعي (Mahr)
+                <div className="bg-slate-950/40 print:bg-slate-50/70 p-4 print:p-3 rounded-xl border border-slate-800 print:border-slate-300 space-y-1">
+                  <span className="text-xs text-slate-400 print:text-slate-700 font-bold flex items-center gap-1.5">
+                    <Coins className="w-3.5 h-3.5 text-amber-400 print:text-amber-700 shrink-0" />
+                    <span>الصداق والمهر الشرعي (Mahr)</span>
                   </span>
-                  <div className="text-xl print:text-sm font-black text-amber-400 print:text-slate-900">
+                  <div dir="ltr" className="text-xl print:text-base font-black text-amber-400 print:text-slate-950">
                     {Number(
                       activeContract.dowry_amount || 150000
                     ).toLocaleString()}{" "}
                     FCFA
                   </div>
-                  <span className="text-[11px] print:text-[10px] text-emerald-400 print:text-emerald-800 font-bold block mt-0.5">
+                  <span className="text-[11px] text-emerald-400 print:text-emerald-800 font-bold block">
                     {dowryStatusText(activeContract.dowry_status)}
                   </span>
                   {activeContract.dowry_notes && (
-                    <span className="text-[10px] text-slate-400 print:text-slate-600 block mt-0.5">
+                    <span className="text-[10.5px] text-slate-300 print:text-slate-700 block pt-0.5 leading-snug">
                       {activeContract.dowry_notes}
                     </span>
                   )}
                 </div>
 
                 {/* الشاهد الأول */}
-                <div className="bg-slate-950/40 print:bg-transparent p-4 print:p-2.5 rounded-xl border border-slate-800 print:border-slate-300">
-                  <span className="text-xs print:text-[11px] text-slate-400 print:text-slate-700 block mb-0.5">
-                    الشاهد الأول المعتمد (Témoin 1)
+                <div className="bg-slate-950/40 print:bg-slate-50/70 p-4 print:p-3 rounded-xl border border-slate-800 print:border-slate-300 space-y-1">
+                  <span className="text-xs text-slate-400 print:text-slate-700 font-bold block">
+                    الشاهد الأول العدل (Témoin 1)
                   </span>
-                  <div className="text-sm print:text-xs font-bold text-white print:text-slate-900">
+                  <div className="text-base print:text-sm font-black text-white print:text-slate-950">
                     {activeContract.witness1_name}
                   </div>
-                  <span className="text-[10px] text-slate-500 print:text-slate-600 block mt-0.5">
+                  <span className="text-[11px] text-slate-400 print:text-slate-600 block">
                     حاضر وشهد على الإيجاب والقبول
                   </span>
                 </div>
 
                 {/* الشاهد الثاني */}
-                <div className="bg-slate-950/40 print:bg-transparent p-4 print:p-2.5 rounded-xl border border-slate-800 print:border-slate-300">
-                  <span className="text-xs print:text-[11px] text-slate-400 print:text-slate-700 block mb-0.5">
-                    الشاهد الثاني المعتمد (Témoin 2)
+                <div className="bg-slate-950/40 print:bg-slate-50/70 p-4 print:p-3 rounded-xl border border-slate-800 print:border-slate-300 space-y-1">
+                  <span className="text-xs text-slate-400 print:text-slate-700 font-bold block">
+                    الشاهد الثاني العدل (Témoin 2)
                   </span>
-                  <div className="text-sm print:text-xs font-bold text-white print:text-slate-900">
+                  <div className="text-base print:text-sm font-black text-white print:text-slate-950">
                     {activeContract.witness2_name}
                   </div>
-                  <span className="text-[10px] text-slate-500 print:text-slate-600 block mt-0.5">
+                  <span className="text-[11px] text-slate-400 print:text-slate-600 block">
                     حاضر وشهد على الإيجاب والقبول
                   </span>
                 </div>
               </div>
 
+              {/* 4-Party Official Signatures Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-3 py-5 print:py-4 border-b border-slate-800 print:border-slate-300 text-center text-xs">
+                <div className="p-2.5 rounded-xl border border-dashed border-slate-700 print:border-slate-400 space-y-8 print:space-y-10">
+                  <span className="font-bold text-slate-300 print:text-slate-800 block">
+                    توقيع الزوج (Époux)
+                  </span>
+                  <span className="text-[10px] text-slate-400 print:text-slate-600 block border-t border-slate-700/60 print:border-slate-300 pt-1">
+                    {activeContract.groom_full_name}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl border border-dashed border-slate-700 print:border-slate-400 space-y-8 print:space-y-10">
+                  <span className="font-bold text-slate-300 print:text-slate-800 block">
+                    توقيع الولي (Wali)
+                  </span>
+                  <span className="text-[10px] text-slate-400 print:text-slate-600 block border-t border-slate-700/60 print:border-slate-300 pt-1">
+                    {activeContract.guardian_name}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl border border-dashed border-slate-700 print:border-slate-400 space-y-8 print:space-y-10">
+                  <span className="font-bold text-slate-300 print:text-slate-800 block">
+                    توقيع الشاهدين (Témoins)
+                  </span>
+                  <span className="text-[10px] text-slate-400 print:text-slate-600 block border-t border-slate-700/60 print:border-slate-300 pt-1">
+                    {activeContract.witness1_name} • {activeContract.witness2_name}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl border border-dashed border-emerald-600/50 print:border-emerald-800 space-y-8 print:space-y-10">
+                  <span className="font-bold text-emerald-400 print:text-emerald-900 block">
+                    الإمام المأذون (Imam)
+                  </span>
+                  <span className="text-[10px] text-slate-300 print:text-slate-700 block border-t border-slate-700/60 print:border-slate-300 pt-1 font-bold">
+                    {activeContract.mosque_staff?.full_name || "الإمام المأذون بالمسجد"}
+                  </span>
+                </div>
+              </div>
+
               {/* Certificate Footer & QR Verification */}
-              <div className="pt-6 print:pt-2.5 flex flex-col md:flex-row print:flex-row items-center justify-between gap-6 print:gap-3">
+              <div className="pt-5 print:pt-3 flex flex-col md:flex-row print:flex-row items-center justify-between gap-6 print:gap-4">
                 <div className="flex items-center gap-4 print:gap-3">
                   <a
                     href={verifyPath}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-24 h-24 print:w-16 print:h-16 bg-white p-1.5 print:p-1 rounded-2xl print:rounded-lg shadow-xl border border-slate-300 flex items-center justify-center hover:scale-105 transition cursor-pointer shrink-0"
+                    className="w-24 h-24 print:w-20 print:h-20 bg-white p-1.5 rounded-2xl print:rounded-xl shadow-xl border border-slate-300 flex items-center justify-center hover:scale-105 transition cursor-pointer shrink-0"
                     title="اضغط للتحقق الفوري من الوثيقة"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -428,43 +505,43 @@ export default function MarriageModule() {
                       className="w-full h-full object-contain"
                     />
                   </a>
-                  <div className="space-y-1 print:space-y-0.5 text-xs print:text-[10.5px]">
+                  <div className="space-y-1 text-xs">
                     <span className="font-bold text-white print:text-slate-900 flex items-center gap-1.5">
-                      <QrCode className="w-3.5 h-3.5 text-emerald-400 print:text-emerald-700" />
-                      رمز التحقق الرقمي لمنع التزوير
+                      <QrCode className="w-4 h-4 text-emerald-400 print:text-emerald-700 shrink-0" />
+                      <span>رمز التحقق الرقمي لمنع التزوير</span>
                     </span>
-                    <p className="text-slate-400 print:text-slate-700 text-[11px] print:text-[10px] max-w-xs">
-                      مسح هذا الرمز بأي هاتف يفتح صفحة التحقق الرسمية للمنظومة
-                      الوقفية لتأكيد صحة الوثيقة.
+                    <p className="text-slate-400 print:text-slate-700 text-[11px] max-w-xs leading-snug">
+                      امسح هذا الرمز بأي هاتف لفتح صفحة التحقق الرسمية للمنظومة الوقفية وتأكيد صحة الوثيقة.
                     </p>
                     <a
                       href={verifyPath}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[10px] font-mono text-emerald-400 print:text-emerald-800 hover:underline block"
+                      dir="ltr"
+                      className="text-[10.5px] font-mono font-bold text-emerald-400 print:text-emerald-800 hover:underline block"
                     >
                       Token: {activeContract.verification_token}
                     </a>
                   </div>
                 </div>
 
-                {/* Official Stamp & Imam Signature */}
-                <div className="flex items-center gap-6 print:gap-4 text-center text-xs shrink-0">
+                {/* Official Stamp & Imam Attestation */}
+                <div className="flex items-center gap-5 text-center text-xs shrink-0">
                   <div className="space-y-1">
                     <span className="text-slate-400 print:text-slate-700 text-[11px] block">
                       الإمام المأذون المنعقد على يديه
                     </span>
-                    <span className="font-bold text-white print:text-slate-900 block text-sm print:text-xs">
+                    <span className="font-black text-white print:text-slate-950 block text-sm print:text-xs">
                       {activeContract.mosque_staff?.full_name ||
                         "الإمام المأذون بالمسجد"}
                     </span>
-                    <span className="text-[11px] print:text-[10px] font-serif italic text-emerald-400 print:text-emerald-800 block">
+                    <span className="text-[11px] font-serif italic text-emerald-400 print:text-emerald-800 block">
                       &ldquo;تم العقد والإشهاد شرعاً&rdquo;
                     </span>
                   </div>
 
                   {identity.showStampOnPrint && identity.stampUrl ? (
-                    <div className="w-24 h-24 print:w-16 print:h-16 flex items-center justify-center">
+                    <div className="w-24 h-24 print:w-20 print:h-20 flex items-center justify-center">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={identity.stampUrl}
@@ -473,7 +550,7 @@ export default function MarriageModule() {
                       />
                     </div>
                   ) : (
-                    <div className="w-20 h-20 print:w-16 print:h-16 rounded-full border-2 border-dashed border-rose-500/40 print:border-emerald-700/60 flex items-center justify-center text-[10px] text-rose-400 print:text-emerald-800 font-bold rotate-12">
+                    <div className="w-20 h-20 rounded-full border-2 border-dashed border-rose-500/40 print:border-emerald-800 flex items-center justify-center text-[10px] text-rose-400 print:text-emerald-900 font-bold rotate-12">
                       ختم المسجد
                       <br />
                       المعتمد

@@ -47,9 +47,9 @@ export function OfficialTextLetterhead({
           </div>
 
           {/* Main Organization Name Banner */}
-          <div className="bg-emerald-900 text-white rounded-md py-0.5 px-3 shadow-inner">
+          <div className="bg-emerald-900 text-white rounded-md py-1 px-3 shadow-inner [print-color-adjust:exact] [-webkit-print-color-adjust:exact] print:bg-emerald-900 print:text-white">
             <div
-              className={`font-black tracking-wide ${
+              className={`font-black tracking-wide text-white print:text-white ${
                 compact ? "text-sm sm:text-base" : "text-base sm:text-lg"
               }`}
             >
