@@ -18,18 +18,18 @@ export function OfficialTextLetterhead({
       }`}
       dir="ltr"
     >
-      <div className="flex items-center gap-3 sm:gap-4">
-        {/* Official Crest Logo */}
+      <div className="flex items-stretch gap-3 sm:gap-4">
+        {/* Official Crest Logo - full height matching text stack */}
         <div
-          className={`shrink-0 flex items-center justify-center bg-white rounded-lg p-1 ${
-            compact ? "w-16 h-16" : "w-20 h-20 sm:w-24 sm:h-24"
+          className={`shrink-0 flex items-center justify-center bg-white rounded-lg ${
+            compact ? "w-24 sm:w-28" : "w-28 sm:w-32"
           }`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={identity.logoUrl || "/images/official-logo-watermark.jpg"}
             alt={identity.organizationName}
-            className="w-full h-full object-contain"
+            className="w-full h-full max-h-28 object-contain"
           />
         </div>
 
